@@ -8,9 +8,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="بستان">
 <title>بستان</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Markazi+Text:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/thmanyahsans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/thmanyahserifdisplay-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* خط ثمانية — مستضاف مع الموقع (الترخيص في fonts/) */
+@font-face{font-family:'Thmanyah Sans';src:url('fonts/thmanyahsans-Regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap;}
+@font-face{font-family:'Thmanyah Sans';src:url('fonts/thmanyahsans-Medium.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap;}
+@font-face{font-family:'Thmanyah Sans';src:url('fonts/thmanyahsans-Bold.woff2') format('woff2');font-weight:600 900;font-style:normal;font-display:swap;}
+@font-face{font-family:'Thmanyah Serif Display';src:url('fonts/thmanyahserifdisplay-Medium.woff2') format('woff2');font-weight:400 600;font-style:normal;font-display:swap;}
+@font-face{font-family:'Thmanyah Serif Display';src:url('fonts/thmanyahserifdisplay-Bold.woff2') format('woff2');font-weight:700 900;font-style:normal;font-display:swap;}
 :root{
   --bg:#F6F2E6;
   --surface:#FFFDF7;
@@ -29,9 +35,8 @@
   --danger:#AE5039;
   --shadow: 0 2px 14px rgba(35,48,30,0.07);
   --radius: 14px;
-  /* خط ثمانية أولًا (يظهر على الأجهزة المثبّت عليها)، ثم الخطوط الاحتياطية */
-  --font-display:'Thmanyah Serif Display','Thmanyah Serif Text','Thmanyah Sans','Markazi Text', serif;
-  --font-body:'Thmanyah Sans','Thmanyah Serif Text','IBM Plex Sans Arabic', sans-serif;
+  --font-display:'Thmanyah Serif Display','Thmanyah Sans', serif;
+  --font-body:'Thmanyah Sans', -apple-system, 'Segoe UI', Tahoma, sans-serif;
 }
 [data-theme="dark"]{
   --bg:#131810;
