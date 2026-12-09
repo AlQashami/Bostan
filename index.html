@@ -29,8 +29,9 @@
   --danger:#AE5039;
   --shadow: 0 2px 14px rgba(35,48,30,0.07);
   --radius: 14px;
-  --font-display:'Markazi Text', serif;
-  --font-body:'IBM Plex Sans Arabic', sans-serif;
+  /* خط ثمانية أولًا (يظهر على الأجهزة المثبّت عليها)، ثم الخطوط الاحتياطية */
+  --font-display:'Thmanyah Serif Display','Thmanyah Serif Text','Thmanyah Sans','Markazi Text', serif;
+  --font-body:'Thmanyah Sans','Thmanyah Serif Text','IBM Plex Sans Arabic', sans-serif;
 }
 [data-theme="dark"]{
   --bg:#131810;
@@ -340,6 +341,7 @@ body.modal-open{overflow:hidden;}
 .book-tree{cursor:pointer;}
 
 /* ===== الدواليب ===== */
+.preset-banner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;border-color:var(--gold);background:var(--gold-tint);}
 .cab-form{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end;}
 .cab-form .field{margin:0;}
 .cab-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;}
@@ -934,6 +936,7 @@ function viewDashboard(){
     <p>هذه لمحة سريعة عمّا زرعتِه من كتب وأفكار حتى الآن.</p>
   </div>
 
+  ${presetBannerHtml()}
   <div class="card" style="margin-bottom:18px" id="goal-card">${goalCardHtml(curYear, yearlyGoal, finishedThisYear)}</div>
 
   <div class="grid cols-4" style="margin-bottom:18px">
@@ -1935,6 +1938,7 @@ function viewShelves(){
     <h1>دواليب المكتبة</h1>
     <p>أضيفي دواليبكِ كما هي في البيت، بعدد رفوفها طولًا وعرضًا، ثم ضعي كل كتاب في مكانه لتعرفي أين تجدينه.</p>
   </div>
+  ${presetBannerHtml()}
   <div class="card" style="margin-bottom:16px">
     <h3>دولاب جديد</h3>
     <div class="cab-form">
@@ -2198,6 +2202,107 @@ function deleteQuote(id){
   if(!confirm('حذف هذا الاقتباس؟')) return;
   DB.quotes = DB.quotes.filter(q=>q.id!==id);
   saveDB(); closeModal(); render();
+}
+
+// ============ دواليب جاهزة من صور المستخدمة ============
+// التنسيق: [رقم الرف من الأعلى، رقم الخانة من اليمين، [[العنوان، المؤلف], ...]]
+const CABINET_PRESETS = [
+  {id:'photo-2026-12-09', name:'مكتبتي ١', rows:4, cols:2, cells:[
+    [1,1,[['حياة في الإدارة','غازي القصيبي'],['شيفرة دافنشي','دان براون'],['٧','غازي القصيبي'],['العصفورية','غازي القصيبي'],['تراب الماس','أحمد مراد'],['هما','غازي القصيبي'],['سعادة السفير','غازي القصيبي']]],
+    [1,2,[['قصص من التاريخ','علي الطنطاوي'],['من حديث النفس','علي الطنطاوي'],['فصول في الدعوة والإصلاح','علي الطنطاوي'],['مع الناس','علي الطنطاوي'],['قصص من الحياة','علي الطنطاوي'],['كلمات صغيرة','علي الطنطاوي'],['أبو بكر الصديق','علي الطنطاوي'],['في أندونيسيا','علي الطنطاوي'],['دمشق','علي الطنطاوي'],['كليلة ودمنة','عبد الله بن المقفع'],['سارة','عباس محمود العقاد'],['الأجنحة المتكسرة','جبران خليل جبران'],['العبرات','مصطفى لطفي المنفلوطي'],['النظرات (الجزء الأول)','مصطفى لطفي المنفلوطي'],['النظرات (الجزء الثاني)','مصطفى لطفي المنفلوطي'],['النظرات (الجزء الثالث)','مصطفى لطفي المنفلوطي'],['البخلاء','الجاحظ']]],
+    [2,1,[['هاري بوتر وحجر الفيلسوف','ج. ك. رولينج'],['نساء صغيرات','لويزا ألكوت'],['دليل الفتاة الطيبة للقتل','هولي جاكسون'],['فتاة طيبة وجريمة غامضة','هولي جاكسون'],['ألف شمس ساطعة','خالد حسيني'],['عدوي اللدود','جين ويبستر'],['صاحب الظل الطويل','جين ويبستر'],['دلشاد: سيرة الجوع والشبع','بشرى خلفان'],['دلشاد: سيرة الدم والذهب','بشرى خلفان'],['مكتبة منتصف الليل','مات هيغ'],['عداء الطائرة الورقية','خالد حسيني']]],
+    [2,2,[['فن التفكير الإبداعي','رود جودكينز'],['الجوهرية','جريج ماكيون'],['أحببت وغدًا','عماد رشاد عثمان'],['الرجال من المريخ والنساء من الزهرة','جون غراي'],['الهشاشة النفسية','إسماعيل عرفة'],['عقدك النفسية سجنك الأبدي','يوسف الحسني'],['أنا وأخواتها','سلمان العودة'],['العادات السبع للناس الأكثر فعالية','ستيفن كوفي'],['جلسات نفسية','محمد إبراهيم'],['العادات الذرية','جيمس كلير'],['معجزة الصباح','هال إلرود'],['سحر الترتيب','ماري كوندو'],['السماح بالرحيل','ديفيد هاوكينز'],['روتين التسعين',''],['قوة عقلك الباطن','جوزيف ميرفي'],['المرحلة الملكية','خالد المنيف'],['أسرار الأشخاص المؤثرين',''],['محاط بالحمقى','توماس إريكسون'],['العادات السبع للمراهقين الأكثر فعالية','شون كوفي'],['قوة العادات','تشارلز دويج']]],
+    [3,1,[['التفكير فريضة إسلامية','عباس محمود العقاد'],['أعمق من الكلمة','علي بن جابر الفيفي'],['بأي قلب نلقاه؟','خالد أبو شادي'],['جرعات الدواء','خالد أبو شادي'],['التعري الشيطاني',''],['لا تحزن','عائض القرني'],['لأنك الله','علي بن جابر الفيفي'],['الإكسير',''],['شكرًا أيها الأعداء','سلمان العودة'],['الجواب الكافي','ابن قيم الجوزية']]],
+    [3,2,[['الأبعاد المجهولة','عبدالوهاب السيد الرفاعي'],['الأبعاد المجهولة 2','عبدالوهاب السيد الرفاعي'],['الأبعاد المجهولة 3','عبدالوهاب السيد الرفاعي'],['العوسج','الجوهرة الرمال'],['مكر الليل والنهار','حلمي محمد القاعود'],['ساق البامبو','سعود السنعوسي'],['طوق الياسمين','واسيني الأعرج'],['شرق المتوسط','عبدالرحمن منيف'],['قضية ست الحسن','ميرنا المهدي'],['قضية لوز مر','ميرنا المهدي'],['قضية عنب الثعلب','ميرنا المهدي']]],
+    [4,1,[['جريمة في القرية','أجاثا كريستي'],['الساعات','أجاثا كريستي'],['لماذا لم يسألوا إيفانز؟','أجاثا كريستي'],['السرو الحزين','أجاثا كريستي'],['جثة في المكتبة','أجاثا كريستي'],['الموت بالمرصاد','أجاثا كريستي'],['القضايا الغامضة','أجاثا كريستي'],['جريمة في القطار الأزرق','أجاثا كريستي'],['العدو الغامض','أجاثا كريستي'],['سحر المرايا','أجاثا كريستي'],['الليل الطويل','أجاثا كريستي'],['ثلاثة فئران عمياء','أجاثا كريستي'],['موت في البحر الكاريبي','أجاثا كريستي'],['حديقة الموت','أجاثا كريستي']]],
+    [4,2,[['جريمة وانتقام','أجاثا كريستي'],['الموت على ضفاف النيل','أجاثا كريستي'],['أبجدية القتل','أجاثا كريستي'],['الموعد الدامي','أجاثا كريستي'],['سر جريمة تشيمنيز','أجاثا كريستي'],['جريمة في ثلاثة فصول','أجاثا كريستي'],['جريمة في قطار الشرق السريع','أجاثا كريستي'],['الفتاة الثالثة','أجاثا كريستي'],['جريمة قتل في الإسطبلات','أجاثا كريستي'],['المنزل الأعوج','أجاثا كريستي'],['إنني أتعفن رعبًا','مريم الحيسي']]],
+  ]},
+];
+function normTitle(s){
+  return String(s||'').replace(/[ً-ْـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+    .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\p{L}\p{N}]+/gu,' ').trim().split(' ').map(w=>w.replace(/^ال(?=..)/,'')).join(' ');
+}
+function findBookByTitle(title){
+  const n = normTitle(title);
+  const owned = DB.books.filter(b=>b.owned);
+  return owned.find(b=>normTitle(b.title)===n)
+    || (n.length>=6 ? owned.find(b=>{ const m=normTitle(b.title); return m.length>=6 && (m.startsWith(n) || n.startsWith(m)); }) : null)
+    || DB.books.find(b=>normTitle(b.title)===n);
+}
+function pendingPresets(){
+  const done = DB.settings.appliedPresets || [];
+  return CABINET_PRESETS.filter(p=>!done.includes(p.id));
+}
+function presetBannerHtml(){
+  const p = pendingPresets()[0];
+  if(!p) return '';
+  const n = p.cells.reduce((s,c)=>s+c[2].length,0);
+  return `<div class="card preset-banner">
+    <div style="flex:1;min-width:200px">
+      <h3 style="margin-bottom:2px">جهّزتُ لكِ دولاب «${escapeHtml(p.name)}» من صورتك</h3>
+      <p class="muted" style="margin:0">${p.rows} رفوف × ${p.cols} خانة · ${n} كتاب في أماكنها كما في الصورة</p>
+    </div>
+    <div class="chip-row">
+      <button class="btn primary" onclick="openPresetReview('${p.id}')">${ICONS.cabinet} عرض وتطبيق</button>
+      <button class="btn ghost" onclick="dismissPreset('${p.id}')">تجاهل</button>
+    </div>
+  </div>`;
+}
+function presetPlan(p){
+  const plan = [];
+  p.cells.forEach(([r,c,list])=>list.forEach(([title,author])=>{
+    plan.push({title, author, r:r-1, c:c-1, book: findBookByTitle(title)});
+  }));
+  return plan;
+}
+function openPresetReview(id){
+  const p = CABINET_PRESETS.find(x=>x.id===id); if(!p) return;
+  const plan = presetPlan(p);
+  const found = plan.filter(x=>x.book), missing = plan.filter(x=>!x.book);
+  openModal(`
+    <div class="modal-head"><h2>دولاب «${escapeHtml(p.name)}»</h2><button class="modal-close" onclick="closeModal()" aria-label="إغلاق">×</button></div>
+    <p style="font-size:13.5px;color:var(--ink-soft)">قرأتُ عناوين الكتب من الصورة ووزّعتها على ${p.rows} رفوف × ${p.cols} خانة (الخانة ١ هي اليمنى).</p>
+    <div class="grid cols-2" style="margin:12px 0">
+      <div class="card stat-card"><div class="stat-num">${found.length}</div><div class="stat-label">موجود في مكتبتك وسيوضع في مكانه</div></div>
+      <div class="card stat-card"><div class="stat-num">${missing.length}</div><div class="stat-label">غير موجود في الفهرس</div></div>
+    </div>
+    ${missing.length? `<label class="checkbox-row" style="margin-bottom:8px"><input type="checkbox" id="preset-add-missing" checked> أضيفي الكتب غير الموجودة لفهرس مكتبتي (كبذور في البستان)</label>
+    <details class="extra-details"><summary>عرض الكتب غير الموجودة (${missing.length})</summary>
+      <div style="padding-bottom:10px">${missing.map(x=>`<div class="li-sub">رف ${x.r+1} · خانة ${x.c+1} — <b>${escapeHtml(x.title)}</b>${x.author?(' · '+escapeHtml(x.author)):''}</div>`).join('')}</div>
+    </details>` : ''}
+    <p class="muted" style="margin-top:8px">بعض الكعوب في الصورة كانت غير واضحة فلم أُدخلها؛ يمكنكِ إضافتها للدولاب بعدها.</p>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">لاحقًا</button>
+      <button class="btn primary" onclick="applyPreset('${p.id}')">تطبيق الترتيب</button>
+    </div>
+  `);
+}
+function applyPreset(id){
+  const p = CABINET_PRESETS.find(x=>x.id===id); if(!p) return;
+  const addMissing = document.getElementById('preset-add-missing')?.checked;
+  const cab = {id:uid(), name:p.name, rows:p.rows, cols:p.cols, createdAt:Date.now()};
+  DB.cabinets.push(cab);
+  let placed=0, added=0;
+  presetPlan(p).forEach(x=>{
+    let b = x.book;
+    if(!b && addMissing){
+      b = {id:uid(), createdAt:Date.now()+added, title:x.title, author:x.author||'', category:'', pages:'', type:'عام', status:'لم أبدأ بعد',
+        owned:true, wantsReread:false, notes:'', tags:[], goldenIdea:'', mainIdeas:[], summary:'', applyList:[], impact:'',
+        novel:{characters:'',message:'',impression:'',styles:''}, religious:{benefits:'',applications:'',verses:''}};
+      DB.books.push(b); added++;
+    }
+    if(b){ b.location = {cab:cab.id, r:x.r, c:x.c}; if(!b.owned) b.owned = true; placed++; }
+  });
+  DB.settings.appliedPresets = [...(DB.settings.appliedPresets||[]), p.id];
+  saveDB();
+  closeModal();
+  openCabinet(cab.id);
+  toast(`وُضع ${placed} كتاب في «${p.name}»${added?` (منها ${added} أُضيفت للفهرس)`:''}`);
+}
+function dismissPreset(id){
+  if(!confirm('تجاهل هذا الدولاب الجاهز؟ لن يظهر مرة أخرى.')) return;
+  DB.settings.appliedPresets = [...(DB.settings.appliedPresets||[]), id];
+  saveDB(); rerenderView();
 }
 
 // ============ التقويم ============
