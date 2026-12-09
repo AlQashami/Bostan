@@ -290,19 +290,18 @@ input,select,textarea{font-family:inherit;font-size:14px;}
 .review-hero p{color:rgba(255,255,255,.85);}
 
 /* ===== بستاني ===== */
-.garden-bed{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:16px;overflow:hidden;box-shadow:var(--shadow);}
-.garden-bed-head{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
-.garden-bed-head .gb-icon{width:34px;flex:none;}
-.garden-bed-head .gb-icon svg{width:100%;height:auto;display:block;}
-.garden-plot{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));padding:14px 10px 0;background:linear-gradient(180deg,var(--surface) 0%,var(--primary-tint) 100%);}
-.garden-tree{min-width:0;cursor:pointer;background:linear-gradient(to top,var(--soil-tint) 0 28px,transparent 28px);}
-.garden-tree svg{width:100%;height:auto;display:block;transform-origin:50% 100%;transition:transform .25s ease;animation:gt-grow .6s ease-out var(--d,0ms) backwards;}
-.garden-tree:hover svg{transform:scale(1.07) rotate(-1.5deg);}
-.gt-label{font-size:11px;line-height:28px;height:28px;text-align:center;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;}
-.garden-tree:hover .gt-label{color:var(--ink);}
-@keyframes gt-grow{from{transform:scale(.3);opacity:0;}to{transform:scale(1);opacity:1;}}
-@media(max-width:760px){.garden-plot{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));}}
-@media(prefers-reduced-motion:reduce){.garden-tree svg{animation:none;transition:none;}}
+.garden-bed{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:18px;overflow:hidden;box-shadow:var(--shadow);}
+.garden-bed-head{display:flex;align-items:center;gap:12px;padding:12px 16px;flex-wrap:wrap;}
+.garden-scene{display:block;width:100%;height:auto;animation:fade-in .5s ease-out;}
+[data-theme="dark"] .garden-scene{filter:brightness(.82) saturate(.9);}
+.gtree{cursor:pointer;transition:filter .15s;}
+.gtree:hover{filter:brightness(1.1) drop-shadow(0 0 4px rgba(255,240,180,.6));}
+.gtree.sel{filter:brightness(1.12);}
+.gsel-card{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2);animation:modal-in .2s ease-out;flex-wrap:wrap;}
+.gsel-tree{width:56px;flex:none;}
+.gsel-tree svg{width:100%;height:auto;display:block;}
+.garden-preview svg{width:100%;height:auto;display:block;}
+@media(prefers-reduced-motion:reduce){.garden-scene{animation:none;}}
 .book-tree{width:100%;border-radius:10px;border:1px solid var(--border);background:linear-gradient(180deg,var(--surface-2) 60%,var(--soil-tint) 100%);padding:8px 6px 0;}
 .book-tree svg{width:100%;height:auto;display:block;}
 .book-tree .bt-label{font-size:11px;text-align:center;color:var(--ink-faint);padding:4px 0 6px;}
@@ -2449,55 +2448,227 @@ function onGlobalSearch(term){
 }
 
 // ============ بستاني: كل كتاب شجرة ============
+// رسم إجرائي: كل شجرة فريدة (بذرة عشوائية من معرّف الكتاب) مع ضوء من أعلى اليسار وظلال.
+const F = n => Math.round(n*10)/10;
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function seedFrom(str){ let h=2166136261; for(const ch of String(str)){ h^=ch.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
+const rr = (R,a,b) => a + R()*(b-a);
+
+// تاج أوراق من كتل متراكبة بأربع درجات لون + نقوش أوراق صغيرة
+function canopyMass(R, cx, cy, rx, ry, pal, o){
+  o = o||{};
+  const n = o.n||18, k = o.blob||0.42, base = Math.min(rx,ry);
+  const blobs = [];
+  for(let i=0;i<n;i++){
+    const a = R()*Math.PI*2, d = Math.pow(R(),0.6)*0.8;
+    blobs.push({x:cx+Math.cos(a)*rx*d, y:cy+Math.sin(a)*ry*d, r:base*k*rr(R,0.7,1.25)});
+  }
+  blobs.sort((a,b)=>a.y-b.y);
+  const lit = b => ((b.x-cx)/rx + (b.y-cy)/ry);
+  let s = `<g fill="${pal[0]}">${blobs.map(b=>`<circle cx="${F(b.x+b.r*.16)}" cy="${F(b.y+b.r*.2)}" r="${F(b.r*1.04)}"/>`).join('')}</g>`;
+  s += `<g fill="${pal[1]}">${blobs.map(b=>`<circle cx="${F(b.x)}" cy="${F(b.y)}" r="${F(b.r)}"/>`).join('')}</g>`;
+  s += `<g fill="${pal[2]}">${blobs.filter(b=>lit(b)<0.45).map(b=>`<circle cx="${F(b.x-b.r*.18)}" cy="${F(b.y-b.r*.2)}" r="${F(b.r*.74)}"/>`).join('')}</g>`;
+  s += `<g fill="${pal[3]}">${blobs.filter(b=>lit(b)<-0.15).map(b=>`<circle cx="${F(b.x-b.r*.34)}" cy="${F(b.y-b.r*.36)}" r="${F(b.r*.4)}"/>`).join('')}</g>`;
+  // حافة مورقة تكسر استدارة الكتل
+  let fringe = '';
+  blobs.forEach(b=>{
+    const dx=(b.x-cx)/rx, dy=(b.y-cy)/ry; if(dx*dx+dy*dy < 0.2) return;
+    const base=Math.atan2(b.y-cy, b.x-cx), m = o.fringe===undefined ? 4 : o.fringe;
+    for(let q=0;q<m;q++){
+      const a = base + rr(R,-1.1,1.1), x=b.x+Math.cos(a)*b.r*.95, y=b.y+Math.sin(a)*b.r*.95, up = (Math.cos(a)+Math.sin(a))<-.2;
+      fringe += `<ellipse cx="${F(x)}" cy="${F(y)}" rx="${F(rr(R,2,3.4))}" ry="${F(rr(R,1.1,1.8))}" transform="rotate(${Math.round(a*57.3+90)} ${F(x)} ${F(y)})" fill="${up?pal[2]:pal[1]}"/>`;
+    }
+  });
+  s = fringe + s;
+  const sp = o.speck===undefined ? 22 : o.speck;
+  let leaves = '';
+  for(let i=0;i<sp;i++){
+    const a=R()*Math.PI*2, d=Math.sqrt(R())*0.92, x=cx+Math.cos(a)*rx*d, y=cy+Math.sin(a)*ry*d;
+    const up = ((x-cx)/rx+(y-cy)/ry) < 0;
+    leaves += `<ellipse cx="${F(x)}" cy="${F(y)}" rx="${F(rr(R,1.4,2.8))}" ry="${F(rr(R,.8,1.5))}" transform="rotate(${Math.round(R()*180)} ${F(x)} ${F(y)})" fill="${up?pal[4]:pal[0]}" opacity="${up?.75:.55}"/>`;
+  }
+  return {svg: s+leaves, blobs};
+}
+// جذع مستدق بانحناءة وجانب مضيء وخطوط لحاء
+function trunkPath(R, w0, w1, h, lean, pal, flare){
+  const tx = lean, fl = flare===undefined ? 1.6 : flare;
+  const L = `M${F(-w0*fl)} 0 Q${F(-w0*.5)} ${F(-h*.06)} ${F(-w0*.5)} ${F(-h*.2)} C${F(-w0*.45)} ${F(-h*.55)} ${F(tx-w1*.6)} ${F(-h*.7)} ${F(tx-w1*.5)} ${F(-h)} L${F(tx+w1*.5)} ${F(-h)} C${F(tx+w1*.6)} ${F(-h*.7)} ${F(w0*.45)} ${F(-h*.55)} ${F(w0*.5)} ${F(-h*.2)} Q${F(w0*.5)} ${F(-h*.06)} ${F(w0*fl)} 0 Z`;
+  let s = `<path d="${L}" fill="${pal[1]}"/>`;
+  s += `<path d="M${F(-w0*.45)} ${F(-h*.15)} C${F(-w0*.4)} ${F(-h*.55)} ${F(tx-w1*.5)} ${F(-h*.7)} ${F(tx-w1*.42)} ${F(-h)} L${F(tx-w1*.05)} ${F(-h)} C${F(tx-w1*.1)} ${F(-h*.7)} ${F(-w0*.05)} ${F(-h*.5)} ${F(-w0*.05)} ${F(-h*.15)} Z" fill="${pal[2]}" opacity=".55"/>`;
+  s += `<path d="M${F(w0*.15)} ${F(-h*.05)} C${F(w0*.25)} ${F(-h*.5)} ${F(tx+w1*.3)} ${F(-h*.7)} ${F(tx+w1*.25)} ${F(-h)}" stroke="${pal[0]}" stroke-width="${F(Math.max(.6,w1*.12))}" fill="none" opacity=".6"/>`;
+  for(let i=0;i<4;i++){ const y=-h*rr(R,.15,.85), x=-w0*.2+tx*(-y/h)+rr(R,-w1*.2,w1*.2); s += `<path d="M${F(x)} ${F(y)} q${F(rr(R,-1,1))} ${F(-rr(R,3,7))} ${F(rr(R,-1,1))} ${F(-rr(R,6,12))}" stroke="${pal[0]}" stroke-width=".7" fill="none" opacity=".45"/>`; }
+  return s;
+}
+function branch(x0,y0,x1,y1,w,col,bend){
+  const mx=(x0+x1)/2 + (bend||0), my=(y0+y1)/2;
+  return `<path d="M${F(x0)} ${F(y0)} Q${F(mx)} ${F(my)} ${F(x1)} ${F(y1)}" stroke="${col}" stroke-width="${F(w)}" stroke-linecap="round" fill="none"/>`;
+}
+// ثمار على سطح التاج، تميل للنصف السفلي والحافة الخارجية
+function fruitsOn(R, blobs, count, draw, cx, cy){
+  if(count<=0 || !blobs.length) return '';
+  const cand = blobs.slice().sort(()=>R()-.5);
+  let s=''; for(let i=0;i<count;i++){
+    const b = cand[i % cand.length];
+    const a = rr(R, -0.2, Math.PI+0.2), d = b.r*rr(R,.35,.8);
+    const x = b.x + Math.cos(a)*d*(b.x<cx?-1:1)*.6, y = b.y + Math.abs(Math.sin(a))*d*.7;
+    s += draw(x, y);
+  } return s;
+}
+const roundFruit = (c, hl, r) => (x,y) => `<circle cx="${F(x)}" cy="${F(y)}" r="${r}" fill="${c}"/><circle cx="${F(x-r*.35)}" cy="${F(y-r*.35)}" r="${F(r*.38)}" fill="${hl}" opacity=".8"/>`;
+
 const TREE_SPECIES = {
-  palm:{name:'نخلة', leaf:'#5F8F35', fruit:'#C9782B', r:3.2, pos:[[47,52],[52,56],[57,52],[44,58],[60,58]], draw:`
-    <path d="M49 110 Q47 80 53 46" stroke="#8B6A45" stroke-width="7" fill="none" stroke-linecap="round"/>
-    <path d="M45 100h8M45 90h8M46 80h8M47 70h8M49 60h7" stroke="#6E5236" stroke-width="1.4"/>
-    <g stroke="#5F8F35" stroke-width="5" fill="none" stroke-linecap="round">
-      <path d="M53 46 Q34 36 16 52"/><path d="M53 46 Q72 34 90 50"/><path d="M53 46 Q42 24 26 20"/><path d="M53 46 Q66 22 82 22"/><path d="M53 46 Q55 28 52 12"/>
-    </g>`},
-  olive:{name:'زيتونة', leaf:'#8DA078', fruit:'#3E3350', r:3, pos:[[36,58],[50,42],[64,56],[45,66],[58,66]], draw:`
-    <path d="M44 110 C47 96 41 86 47 70 L53 70 C57 84 52 96 57 110 Z" fill="#7A6450"/>
-    <ellipse cx="34" cy="60" rx="20" ry="13" fill="#8DA078"/><ellipse cx="66" cy="58" rx="21" ry="14" fill="#8DA078"/>
-    <ellipse cx="50" cy="44" rx="22" ry="15" fill="#A1B38C"/><ellipse cx="50" cy="64" rx="22" ry="11" fill="#97AA82"/>`},
-  oak:{name:'سنديانة', leaf:'#467A3B', fruit:'#A8743E', r:3.2, pos:[[34,58],[50,36],[66,58],[42,68],[60,48]], draw:`
-    <path d="M45 110 L47 68 L53 68 L55 110 Z" fill="#6E5137"/>
-    <circle cx="30" cy="60" r="17" fill="#3D6B33"/><circle cx="70" cy="60" r="17" fill="#3D6B33"/>
-    <circle cx="50" cy="46" r="27" fill="#467A3B"/><circle cx="50" cy="64" r="20" fill="#427336"/>`},
-  cherry:{name:'شجرة كرز مزهرة', leaf:'#E89AB0', fruit:'#C2185B', r:3, pos:[[32,58],[50,34],[68,54],[42,64],[58,64]], draw:`
-    <path d="M48 110 L49 70 L51 70 L52 110 Z" fill="#5C4033"/>
-    <path d="M50 82 L36 64 M50 78 L64 62" stroke="#5C4033" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="32" cy="58" r="16" fill="#F2B8C6"/><circle cx="68" cy="56" r="17" fill="#F2B8C6"/>
-    <circle cx="50" cy="44" r="24" fill="#F7CFD9"/><circle cx="50" cy="62" r="17" fill="#EFAABD"/>`},
-  citrus:{name:'برتقالة', leaf:'#4E8F45', fruit:'#F39C24', r:4, pos:[[34,54],[52,34],[66,52],[44,68],[60,68]], draw:`
-    <path d="M47 110 L48 74 L52 74 L53 110 Z" fill="#7A5A3A"/>
-    <circle cx="50" cy="52" r="30" fill="#3F7D3A"/><circle cx="45" cy="47" r="19" fill="#4E8F45"/>`},
-  willow:{name:'صفصافة', leaf:'#86AD55', fruit:'#D9C35A', r:2.6, pos:[[30,62],[44,50],[56,50],[70,62],[50,38]], draw:`
-    <path d="M47 110 C48 90 46 70 50 48 L53 48 C52 70 54 90 55 110 Z" fill="#6B5B45"/>
-    <ellipse cx="50" cy="44" rx="30" ry="18" fill="#86AD55"/>
-    <g stroke="#86AD55" stroke-width="3" fill="none" stroke-linecap="round">
-      <path d="M24 48 Q22 66 26 84"/><path d="M32 52 Q30 72 34 90"/><path d="M42 56 Q41 74 43 92"/><path d="M58 56 Q59 74 57 92"/><path d="M68 52 Q70 72 66 90"/><path d="M76 48 Q78 66 74 84"/>
-    </g>`},
-  cypress:{name:'سروة', leaf:'#3E7449', fruit:'#8A6A4A', r:2.8, pos:[[46,40],[54,52],[45,64],[55,74],[48,86]], draw:`
-    <path d="M48 110 L48 98 L52 98 L52 110 Z" fill="#6B4F36"/>
-    <path d="M50 10 C64 38 66 78 57 100 L43 100 C34 78 36 38 50 10 Z" fill="#2F5D3A"/>
-    <path d="M50 20 C58 42 59 74 54 94" stroke="#3E7449" stroke-width="3" fill="none" stroke-linecap="round"/>`},
-  pomegranate:{name:'رمّانة', leaf:'#5A8A3A', fruit:'#C0392B', r:4.2, pos:[[36,58],[50,40],[64,56],[44,68],[58,68]], draw:`
-    <path d="M47 110 L48 72 L52 72 L53 110 Z" fill="#6E5137"/>
-    <circle cx="36" cy="56" r="18" fill="#4F7D32"/><circle cx="64" cy="54" r="18" fill="#4F7D32"/>
-    <circle cx="50" cy="42" r="20" fill="#5A8A3A"/><circle cx="50" cy="62" r="18" fill="#558535"/>`},
-  apple:{name:'تفّاحة', leaf:'#6AA244', fruit:'#D64541', r:4, pos:[[34,52],[52,32],[68,50],[42,68],[60,66]], draw:`
-    <path d="M47 110 L48 74 L52 74 L53 110 Z" fill="#7A5A3A"/>
-    <circle cx="50" cy="50" r="30" fill="#6AA244"/><circle cx="41" cy="43" r="15" fill="#79B152"/>`},
-  fig:{name:'تينة', leaf:'#4C7A36', fruit:'#6D3B6E', r:4, pos:[[32,60],[44,42],[60,40],[68,60],[50,62]], draw:`
-    <path d="M46 110 L48 74 L52 74 L54 110 Z" fill="#8C8478"/>
-    <circle cx="32" cy="60" r="16" fill="#4C7A36"/><circle cx="68" cy="60" r="16" fill="#4C7A36"/>
-    <circle cx="42" cy="44" r="18" fill="#578841"/><circle cx="60" cy="42" r="18" fill="#578841"/><circle cx="50" cy="58" r="20" fill="#4F7F39"/>`},
+  palm:{name:'نخلة', draw(R, rating){
+    const h = rr(R,92,112), lean = rr(R,-10,10), tx = lean, ty = -h;
+    let s = trunkPath(R, 10, 7.5, h, lean, ['#5E4630','#8A6A48','#B38E66'], 1.3);
+    // نقوش قواعد السعف (كرب) على الجذع
+    for(let y=-8; y>-h+4; y-=5.2){ const t=-y/h, x=tx*t, w=10-(2.5*t); s += `<path d="M${F(x-w*.5)} ${F(y)} q${F(w*.25)} -3.6 ${F(w*.5)} -.6 q${F(w*.25)} -3 ${F(w*.5)} .6" stroke="#5A4128" stroke-width="1.1" fill="none" opacity=".8"/>`; }
+    // سعف: خلفي داكن ثم أمامي أفتح، كل سعفة بخوص متعرّج
+    const fronds = [];
+    const N = 15;
+    for(let i=0;i<N;i++){ const a = -Math.PI*(0.02 + 0.96*i/(N-1)) + rr(R,-.08,.08); fronds.push({a, L: rr(R,42,58), back: i%2===0}); }
+    const frond = (f, col, rib) => {
+      const ca = Math.cos(f.a), sa = Math.sin(f.a);
+      const droop = f.L*0.55*Math.pow(Math.abs(ca),1.2);
+      const ex = tx + ca*f.L, ey = ty + sa*f.L*0.75 + droop;
+      const cx1 = tx + ca*f.L*.55, cy1 = ty + sa*f.L*.75 - 6;
+      const P = t => { const u=1-t; return [u*u*tx+2*u*t*cx1+t*t*ex, u*u*ty+2*u*t*cy1+t*t*ey]; };
+      const side1=[], side2=[];
+      const M=11;
+      for(let j=1;j<=M;j++){
+        const t=j/M, [x,y]=P(t), [x2,y2]=P(Math.min(1,t+.02));
+        let dx=x2-x, dy=y2-y; const l=Math.hypot(dx,dy)||1; dx/=l; dy/=l;
+        const w = 11*(1-t*.75);
+        side1.push([x - dy*w + dx*w*.5, y + dx*w + dy*w*.5 + 2], [x,y]);
+        side2.push([x + dy*w + dx*w*.5, y - dx*w + dy*w*.5 + 2], [x,y]);
+      }
+      const pts = [[tx,ty], ...side1, [ex,ey], ...side2.reverse()];
+      return `<path d="M${pts.map(p=>F(p[0])+' '+F(p[1])).join(' L')} Z" fill="${col}"/><path d="M${F(tx)} ${F(ty)} Q${F(cx1)} ${F(cy1)} ${F(ex)} ${F(ey)}" stroke="${rib}" stroke-width="1.1" fill="none" opacity=".8"/>`;
+    };
+    s += fronds.filter(f=>f.back).map(f=>frond(f,'#3E5F2A','#7E9A5A')).join('');
+    // عذوق التمر تتدلّى تحت التاج
+    const bunches = Math.min(5, rating);
+    for(let i=0;i<bunches;i++){
+      const side = i%2 ? 1 : -1, bx = tx + side*rr(R,5,13), by = ty + rr(R,6,10);
+      s += `<path d="M${F(tx)} ${F(ty+2)} Q${F(bx)} ${F(by-6)} ${F(bx)} ${F(by+6)}" stroke="#C9A23A" stroke-width="1.6" fill="none"/>`;
+      for(let k=0;k<14;k++){ const x=bx+rr(R,-4.5,4.5), y=by+6+rr(R,0,11)*(1-Math.abs(x-bx)/9); s+=`<ellipse cx="${F(x)}" cy="${F(y)}" rx="1.6" ry="2.1" fill="${['#B5651D','#8E3E14','#D2902F'][k%3]}"/>`; }
+    }
+    s += fronds.filter(f=>!f.back).map(f=>frond(f,'#5E8A3A','#A9C27A')).join('');
+    s += `<ellipse cx="${F(tx)}" cy="${F(ty)}" rx="5" ry="4" fill="#6B5233"/>`;
+    return s;
+  }},
+  olive:{name:'زيتونة', draw(R, rating){
+    const h = rr(R,40,50), lean = rr(R,-6,6);
+    // جذع ملتوٍ من فرعين متشابكين مع تجويف
+    let s = `<path d="M-13 0 C-6 -10 -14 -22 -5 ${F(-h*.7)} C0 ${F(-h*.85)} ${F(lean-6)} ${F(-h)} ${F(lean-3)} ${F(-h-6)} L${F(lean+2)} ${F(-h-6)} C${F(lean+1)} ${F(-h*.8)} 3 ${F(-h*.6)} 1 -22 C0 -14 2 -6 -2 0 Z" fill="#7A6B58"/>`;
+    s += `<path d="M14 0 C7 -9 12 -20 4 ${F(-h*.65)} C1 ${F(-h*.8)} ${F(lean+6)} ${F(-h)} ${F(lean+8)} ${F(-h-4)} L${F(lean+12)} ${F(-h-2)} C${F(lean+9)} ${F(-h*.75)} 11 ${F(-h*.55)} 12 -20 C13 -12 17 -5 20 0 Z" fill="#8E806B"/>`;
+    s += `<path d="M-9 -2 C-4 -12 -10 -22 -3 ${F(-h*.68)}" stroke="#ADA08A" stroke-width="2" fill="none" opacity=".6"/>`;
+    s += `<ellipse cx="2" cy="${F(-h*.42)}" rx="2.6" ry="4.5" fill="#3E342A"/>`;
+    s += branch(lean-3,-h-4, -26,-h-22, 3,'#7A6B58', -4) + branch(lean+9,-h-2, 28,-h-20, 3,'#8E806B', 4) + branch(lean,-h-5, lean+2,-h-34, 2.6,'#7A6B58');
+    const pal = ['#56633F','#66744E','#7F8D63','#9DAA80','#C9D2B2'];
+    let all=[], out='';
+    [[-20,-h-24,26,17],[22,-h-22,26,17],[lean+1,-h-36,28,18]].forEach(c=>{ const m=canopyMass(R,c[0],c[1],c[2],c[3],pal,{n:16,blob:.36,speck:22,fringe:5}); out+=m.svg; all=all.concat(m.blobs); });
+    s += out + fruitsOn(R, all, rating*3, (x,y)=>`<ellipse cx="${F(x)}" cy="${F(y)}" rx="1.4" ry="1.9" fill="#3A2741"/>`, lean, -h-28);
+    return s;
+  }},
+  oak:{name:'سنديانة', draw(R, rating){
+    const h = rr(R,46,56), lean = rr(R,-5,5);
+    let s = trunkPath(R, 17, 11, h, lean, ['#3F2D1E','#5C432D','#86664A']);
+    s += branch(lean,-h+4,-34,-h-26,6,'#5C432D',-6)+branch(lean,-h+2,34,-h-24,6,'#5C432D',6)+branch(lean,-h,lean+3,-h-38,5,'#5C432D');
+    const m = canopyMass(R, lean, -h-34, 62, 40, ['#1B3318','#274A21','#36612C','#4E7E3D','#7CA25C'], {n:32, blob:.38, speck:30});
+    s += m.svg + fruitsOn(R, m.blobs, rating*2, (x,y)=>`<ellipse cx="${F(x)}" cy="${F(y+1)}" rx="1.8" ry="2.4" fill="#9A6A34"/><path d="M${F(x-2.2)} ${F(y-.4)} q2.2 -2.6 4.4 0 z" fill="#5E4325"/>`, lean, -h-34);
+    return s;
+  }},
+  cherry:{name:'شجرة كرز مزهرة', draw(R, rating){
+    const h = rr(R,40,50), lean = rr(R,-8,8);
+    let s = trunkPath(R, 9, 6, h, lean, ['#2E1F19','#4A3329','#6E5146']);
+    s += branch(lean,-h,-30,-h-20,3.4,'#4A3329',-8)+branch(lean,-h,30,-h-26,3.4,'#4A3329',8)+branch(lean,-h,lean-4,-h-36,2.8,'#4A3329',-3)+branch(-14,-h-10,-36,-h-8,1.8,'#4A3329');
+    const pal = ['#B06A7C','#D38C9F','#E9A9BA','#F6CBD6','#FFF2F6'];
+    let out='', all=[];
+    [[-26,-h-24,22,15],[24,-h-28,24,16],[lean,-h-42,26,16]].forEach(c=>{ const m=canopyMass(R,c[0],c[1],c[2],c[3],pal,{n:12,blob:.4,speck:18}); out+=m.svg; all=all.concat(m.blobs); });
+    s += out + fruitsOn(R, all, rating*2, (x,y)=>`<path d="M${F(x)} ${F(y-5)} q1 3 -1.5 5.5 M${F(x)} ${F(y-5)} q1.5 3 3 5" stroke="#5B3A2A" stroke-width=".6" fill="none"/><circle cx="${F(x-1.5)}" cy="${F(y+.7)}" r="1.9" fill="#A3112F"/><circle cx="${F(x+3)}" cy="${F(y+.3)}" r="1.9" fill="#B8173A"/>`, lean, -h-30);
+    for(let i=0;i<14;i++){ s += `<ellipse cx="${F(rr(R,-40,40))}" cy="${F(rr(R,-3,5))}" rx="1.5" ry="1" fill="${i%2?'#F2B8C8':'#E59AB0'}" transform="rotate(${Math.round(R()*180)})" opacity=".9"/>`; }
+    return s;
+  }},
+  citrus:{name:'برتقالة', draw(R, rating){
+    const h = rr(R,26,34), lean = rr(R,-4,4);
+    let s = trunkPath(R, 8, 6, h, lean, ['#4A3725','#6B5038','#8F7052']);
+    s += branch(lean,-h,-18,-h-18,3,'#6B5038',-3)+branch(lean,-h,18,-h-18,3,'#6B5038',3);
+    const m = canopyMass(R, lean, -h-34, 44, 38, ['#1A3518','#265024','#356B2F','#4E8A40','#86B768'], {n:24, blob:.44, speck:26});
+    s += m.svg + fruitsOn(R, m.blobs, rating*2, roundFruit('#E8861A','#FFC260',4.2), lean, -h-34);
+    return s;
+  }},
+  willow:{name:'صفصافة', draw(R, rating){
+    const h = rr(R,50,60), lean = rr(R,-6,6);
+    let s = trunkPath(R, 12, 7, h, lean, ['#3F3324','#5E4E3A','#85735A']);
+    const tops = [[-34,-h-6],[34,-h-8],[lean-14,-h-26],[lean+16,-h-24],[lean,-h-32]];
+    tops.forEach(([x,y])=>{ s += branch(lean,-h+2,x,y,3,'#5E4E3A',(x<lean?-8:8)); });
+    const pal = ['#47612A','#5D7C33','#789A44','#97B85F','#C5DB8E'];
+    const m = canopyMass(R, lean, -h-20, 40, 18, pal, {n:14, blob:.45, speck:16, fringe:3});
+    s += m.svg;
+    let curtain='';
+    for(let i=0;i<64;i++){
+      const x0 = lean + rr(R,-48,48), d = Math.abs(x0-lean)/48, y0 = -h-30 + d*d*26 + rr(R,-3,3);
+      const len = rr(R,30,58)*(1-d*.35), sway = rr(R,-3,3);
+      const back = i < 24, col = back ? pal[R()<.5?0:1] : pal[2+Math.floor(R()*2)];
+      curtain += `<path d="M${F(x0)} ${F(y0)} q${F(sway)} ${F(len*.5)} ${F(sway*.4)} ${F(len)}" stroke="${col}" stroke-width="${F(rr(R,1.4,2.4))}" stroke-linecap="round" fill="none" stroke-dasharray="2.6 1"/>`;
+    }
+    s += curtain;
+    return s;
+  }},
+  cypress:{name:'سروة', draw(R, rating){
+    const h = rr(R,128,150), w = rr(R,16,20), lean = rr(R,-3,3);
+    let s = trunkPath(R, 6, 4, 14, 0, ['#3A2A1C','#5A4330','#7D6247'], 1.4);
+    const sil = `M${F(lean)} ${F(-h)} C${F(lean+w*.35)} ${F(-h*.84)} ${F(w*1.02)} ${F(-h*.46)} ${F(w*.78)} -14 Q0 -6 ${F(-w*.78)} -14 C${F(-w*1.02)} ${F(-h*.46)} ${F(lean-w*.35)} ${F(-h*.84)} ${F(lean)} ${F(-h)} Z`;
+    s += `<path d="${sil}" fill="#163220"/>`;
+    s += `<path d="M${F(lean)} ${F(-h+3)} C${F(lean-w*.3)} ${F(-h*.82)} ${F(-w*.9)} ${F(-h*.45)} ${F(-w*.68)} -16 Q${F(-w*.25)} -11 -1 -13 C${F(lean*.3-1)} ${F(-h*.45)} ${F(lean-1)} ${F(-h*.8)} ${F(lean)} ${F(-h+3)} Z" fill="#244A2E"/>`;
+    // نسيج أوراق حرشفية
+    let tex='';
+    for(let i=0;i<70;i++){
+      const t = rr(R,.04,.95), y = -14 - t*(h-16), half = w*Math.sin(Math.PI*Math.min(1,(1-t)*1.08))*.95, x = lean*t + rr(R,-half,half)*.88;
+      const left = x < lean*t, col = left ? (R()<.5?'#3C6B45':'#30593A') : (R()<.6?'#0F2617':'#1F4129');
+      tex += `<path d="M${F(x-2.4)} ${F(y)} q2.4 -3 4.8 0" stroke="${col}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+    }
+    s += tex + `<path d="${sil}" fill="none" stroke="#0E2215" stroke-width=".8" opacity=".5"/>`;
+    for(let i=0;i<Math.min(10,rating*2);i++){ const t=rr(R,.15,.8), y=-14-t*(h-16), half=w*Math.sin(Math.PI*(1-t))*.7; s += roundFruit('#7A5A3E','#A88866',2)(lean*t+rr(R,-half,half), y); }
+    return s;
+  }},
+  pomegranate:{name:'رمّانة', draw(R, rating){
+    const h = rr(R,30,38);
+    let s = '';
+    [[-9,-14],[0,2],[9,14]].forEach(([b,e])=>{ s += `<path d="M${F(b-2)} 0 Q${F(b)} ${F(-h*.5)} ${F(e)} ${F(-h)}" stroke="#6E5137" stroke-width="3.6" stroke-linecap="round" fill="none"/><path d="M${F(b-2.6)} 0 Q${F(b-.6)} ${F(-h*.5)} ${F(e-.8)} ${F(-h)}" stroke="#93744F" stroke-width="1.1" fill="none" opacity=".7"/>`; });
+    const m = canopyMass(R, 0, -h-26, 42, 32, ['#1E3A1A','#2A5223','#3B6E2F','#5C9246','#94C06A'], {n:30, blob:.32, speck:34});
+    s += m.svg + fruitsOn(R, m.blobs, rating*2, (x,y)=>`<circle cx="${F(x)}" cy="${F(y)}" r="4.4" fill="#A81E2B"/><circle cx="${F(x-1.4)}" cy="${F(y-1.4)}" r="1.5" fill="#E0606A" opacity=".8"/><path d="M${F(x-1.6)} ${F(y-4)} l.8 -1.8 l.8 1.2 l.8 -1.2 l.8 1.8 z" fill="#6E1018"/>`, 0, -h-26);
+    return s;
+  }},
+  apple:{name:'تفّاحة', draw(R, rating){
+    const h = rr(R,32,40), lean = rr(R,-5,5);
+    let s = trunkPath(R, 9, 6.5, h, lean, ['#46332A','#6A4F3E','#8E705C']);
+    s += branch(lean,-h,-24,-h-16,3.4,'#6A4F3E',-4)+branch(lean,-h,24,-h-18,3.4,'#6A4F3E',4)+branch(lean,-h,lean,-h-30,3,'#6A4F3E');
+    const m = canopyMass(R, lean, -h-32, 48, 36, ['#264418','#356024','#4F8433','#72A84A','#A9D277'], {n:26, blob:.42, speck:26});
+    s += m.svg + fruitsOn(R, m.blobs, rating*2, roundFruit('#C42B2B','#F08070',4), lean, -h-32);
+    return s;
+  }},
+  fig:{name:'تينة', draw(R, rating){
+    const h = rr(R,24,30);
+    let s = trunkPath(R, 11, 8, h, 0, ['#6E675C','#9C9486','#C4BDB0']);
+    s += branch(0,-h,-30,-h-16,5,'#9C9486',-4)+branch(0,-h,30,-h-14,5,'#9C9486',4)+branch(0,-h,4,-h-28,4,'#9C9486');
+    const pal = ['#203B1C','#2F5426','#437235','#62954A','#9BC46E'];
+    const m = canopyMass(R, 0, -h-26, 54, 30, pal, {n:22, blob:.4, speck:0});
+    s += m.svg;
+    // أوراق تين كبيرة مفصّصة على سطح التاج
+    for(let i=0;i<16;i++){
+      const a=R()*Math.PI*2, d=Math.sqrt(R())*.85, x=Math.cos(a)*50*d, y=-h-26+Math.sin(a)*28*d, rot=Math.round(R()*360), up=(x/54+(y+h+26)/30)<0;
+      s += `<g transform="translate(${F(x)} ${F(y)}) rotate(${rot}) scale(${F(rr(R,.8,1.2))})" fill="${up?pal[3]:pal[2]}"><ellipse cx="0" cy="-3.5" rx="2.4" ry="4"/><ellipse cx="-3" cy="-1" rx="2.2" ry="3.4" transform="rotate(-50)"/><ellipse cx="3" cy="-1" rx="2.2" ry="3.4" transform="rotate(50)"/><path d="M0 2 v-6" stroke="${pal[0]}" stroke-width=".4"/></g>`;
+    }
+    s += fruitsOn(R, m.blobs, rating*2, (x,y)=>`<path d="M${F(x)} ${F(y-3.6)} c2.6 1.2 3.4 3.6 3 5.2 c-.4 1.6 -1.8 2.4 -3 2.4 c-1.2 0 -2.6 -.8 -3 -2.4 c-.4 -1.6 .4 -4 3 -5.2 z" fill="#5B2A5E"/><circle cx="${F(x-1)}" cy="${F(y)}" r=".8" fill="#9A6A9C"/>`, 0, -h-26);
+    return s;
+  }},
 };
 const SPECIES_ORDER = ['palm','olive','oak','cherry','citrus','willow','cypress','pomegranate','apple','fig'];
 const DEFAULT_CATEGORY_TREE = {'ديني':'palm','تاريخ':'olive','فكر':'oak','رواية':'cherry','تطوير ذات':'citrus','علم نفس':'willow','بدون تصنيف':'cypress'};
 const NO_CATEGORY = 'بدون تصنيف';
 let gardenFilter = 'all';
+let gardenSel = null;
 
 function bookCategoryName(b){ return (b.category||'').trim() || NO_CATEGORY; }
 function gardenSpeciesFor(cat){
@@ -2514,7 +2685,7 @@ function gardenSpeciesFor(cat){
 function setGardenSpecies(cat, sp){
   if(!TREE_SPECIES[sp]) return;
   DB.settings.gardenSpecies[cat] = sp;
-  saveDB(); render();
+  saveDB(); rerenderView();
 }
 function bookGrowth(b){
   const read = b.status==='قرأته' || bookReadings(b.id).some(r=>r.endDate);
@@ -2531,32 +2702,123 @@ function growthLabel(g){
   if(g.stage==='sapling') return 'شتلة تنمو' + (g.hasPages? ` — ${Math.round(g.progress*100)}%` : '');
   return 'بذرة — لم تبدئي بعد';
 }
-function treeSvg(spKey, g, rating){
-  const s = TREE_SPECIES[spKey] || TREE_SPECIES.cypress;
-  let body = '';
+
+// حوض الري حول جذع الشجرة (فيه ماء إذا كانت الشتلة تُسقى = تقرئينها الآن)
+function basinSvg(w, wet){
+  return `<ellipse cx="0" cy="1" rx="${F(w)}" ry="${F(w*.28)}" fill="#6B4A2C"/><ellipse cx="0" cy="0.4" rx="${F(w*.82)}" ry="${F(w*.2)}" fill="${wet?'#5E7F86':'#835C38'}"/>${wet?`<ellipse cx="${F(-w*.25)}" cy="0" rx="${F(w*.3)}" ry="${F(w*.05)}" fill="#B8D4D6" opacity=".7"/>`:`<ellipse cx="${F(-w*.2)}" cy="-.2" rx="${F(w*.45)}" ry="${F(w*.08)}" fill="#9C7149" opacity=".6"/>`}`;
+}
+// شجرة كاملة أو شتلة أو بذرة، بإحداثيات محلية (القاعدة عند 0,0)
+const treeCache = new Map();
+function treeGroup(spKey, g, rating, seedKey){
+  const key = `${spKey}|${g.stage}|${Math.round((g.progress||0)*10)}|${rating}|${seedKey}`;
+  if(treeCache.has(key)) return treeCache.get(key);
+  const sp = TREE_SPECIES[spKey] || TREE_SPECIES.cypress;
+  const R = mulberry32(seedFrom(seedKey+spKey));
+  let s = '';
   if(g.stage==='tree'){
-    const fruits = s.pos.slice(0, Math.max(0,Math.min(5,rating))).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${s.r}" fill="${s.fruit}" stroke="rgba(0,0,0,.18)" stroke-width=".8"/>`).join('');
-    body = `<ellipse cx="50" cy="111" rx="26" ry="4" style="fill:var(--soil);opacity:.28"/>${s.draw}${fruits}`;
+    s = `<ellipse cx="18" cy="2" rx="46" ry="9" fill="#1E2A10" opacity=".22"/>` + basinSvg(24,false) + sp.draw(R, rating);
   } else if(g.stage==='sapling'){
-    const top = 108 - (26 + 50*g.progress);
-    const leaf = (y,dir,k)=>`<path d="M50 ${y} q${dir*10*k} ${-9*k} ${dir*18*k} ${-3*k} q${-dir*9*k} ${8*k} ${-dir*18*k} ${3*k}z" fill="${s.leaf}"/>`;
-    const span = 108-top;
-    body = `<path d="M34 110 Q50 102 66 110 Z" style="fill:var(--soil);opacity:.45"/>
-      <path d="M50 109 Q48 ${top+span/2} 50 ${top}" stroke="#7A9A50" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-      ${leaf(top+3,1,1)}${leaf(top+3,-1,1)}
-      ${g.progress>0.35? leaf(top+span*0.45,1,.8)+leaf(top+span*0.5,-1,.8) : ''}
-      ${g.progress>0.7? leaf(top+span*0.75,-1,.65)+leaf(top+span*0.72,1,.65) : ''}
-      <circle cx="50" cy="${top-1}" r="2.6" fill="${s.leaf}"/>`;
+    const k = 0.3 + 0.38*g.progress;
+    if(spKey==='palm'){
+      // فسيلة: سعف من الأرض بلا جذع
+      let f=''; const n=6+Math.round(g.progress*4);
+      for(let i=0;i<n;i++){ const a=-Math.PI*(0.12+0.76*i/(n-1)), L=(26+40*g.progress)*rr(R,.8,1.1), ex=Math.cos(a)*L, ey=Math.sin(a)*L*.9+L*.35*Math.abs(Math.cos(a));
+        f += `<path d="M0 -2 Q${F(ex*.4)} ${F(ey*.7-6)} ${F(ex)} ${F(ey)}" stroke="${i%2?'#5E8A3A':'#46702C'}" stroke-width="3.2" stroke-linecap="round" fill="none" stroke-dasharray="3 1.4"/>`; }
+      s = `<ellipse cx="10" cy="2" rx="24" ry="5" fill="#1E2A10" opacity=".18"/>` + basinSvg(16,true) + f;
+    } else {
+      s = `<ellipse cx="10" cy="2" rx="24" ry="5" fill="#1E2A10" opacity=".18"/>` + basinSvg(16,true)
+        + `<path d="M7 1 L9 ${F(-120*k)}" stroke="#B48B5A" stroke-width="2.2" stroke-linecap="round"/><path d="M5.5 ${F(-70*k)} h5" stroke="#D8C9A0" stroke-width="1.6"/>`
+        + `<g transform="scale(${F(k)})">${sp.draw(R, 0)}</g>`;
+    }
   } else {
-    body = `<path d="M30 110 Q50 96 70 110 Z" style="fill:var(--soil);opacity:.55"/>
-      <ellipse cx="50" cy="101" rx="4" ry="2.6" fill="#8A6A45"/>
-      <path d="M50 99 q-1 -6 3 -9" stroke="#7A9A50" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-      <path d="M53 90 q5 -3 7 1 q-4 2 -7 -1z" fill="${s.leaf}"/>`;
+    // بذرة: كومة تراب صغيرة ونبتة بورقتين
+    s = basinSvg(12,false) + `<path d="M-9 0 Q0 -7 9 0 Z" fill="#7A5434"/><path d="M0 -4 q-.5 -6 1 -10" stroke="#6E9440" stroke-width="1.3" fill="none" stroke-linecap="round"/><path d="M1 -13 q5 -4 8 -1 q-4 3 -8 1 z" fill="#7FA94C"/><path d="M.6 -12 q-5 -4 -8 -.5 q4 2.6 8 .5 z" fill="#6A9640"/>`;
   }
-  return `<svg viewBox="0 0 100 116" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`;
+  treeCache.set(key, s);
+  return s;
+}
+function treeSvg(spKey, g, rating, seedKey){
+  return `<svg viewBox="-70 -165 140 178" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${treeGroup(spKey, g, rating, seedKey||'icon')}</svg>`;
 }
 function bookTreeHtml(b){
-  return treeSvg(gardenSpeciesFor(bookCategoryName(b)), bookGrowth(b), bookBestRating(b));
+  return treeSvg(gardenSpeciesFor(bookCategoryName(b)), bookGrowth(b), bookBestRating(b), b.id);
+}
+
+// ===== مشهد الحوض: سور طيني وبوابة، صفوف مزروعة بالتناوب، سواقٍ وأعشاب =====
+function gardenColumns(){
+  const w = window.innerWidth, avail = w>760 ? Math.min(1180, w-230-56) : w-32;
+  return Math.max(3, Math.min(10, Math.floor(avail / (w>760 ? 118 : 82))));
+}
+function bedSceneSvg(cat, sp, list){
+  const cols = gardenColumns();
+  gardenCols = cols;
+  const grown = list.filter(x=>x.g.stage!=='seed'), seeds = list.filter(x=>x.g.stage==='seed');
+  const CW = 120, W = cols*CW + 40;
+  const R = mulberry32(seedFrom('bed'+cat));
+  const gid = 'gr'+seedFrom(cat);
+  // صفوف البستان: ارتفاع كل صف حسب أطول ما فيه
+  const rows = [];
+  for(let i=0;i<grown.length;i+=cols) rows.push(grown.slice(i,i+cols));
+  const headroom = r => r.some(x=>x.g.stage==='tree') ? (sp==='palm'||sp==='cypress' ? 150 : 128) : 30 + 70*Math.max(...r.map(x=>x.g.progress||0));
+  let y = 40, rowY = [];
+  rows.forEach((r,ri)=>{ const hr = headroom(r); y += ri===0 ? hr+8 : Math.max(52, hr*.62); rowY.push(y); });
+  // المشتل: البذور متقاربة في حوض خشبي
+  const SC = 38, perRow = Math.max(4, Math.floor((W-60)/SC)), seedRows = Math.ceil(seeds.length/perRow);
+  const nurseryTop = (rows.length ? y + 26 : 52), nurseryH = seeds.length ? seedRows*30 + 26 : 0;
+  const H = seeds.length ? nurseryTop + nurseryH + 14 : y + 30;
+
+  let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9B977"/><stop offset="1" stop-color="#83A055"/></linearGradient></defs>`;
+  s += `<rect x="0" y="34" width="${W}" height="${H-34}" fill="url(#${gid})"/>`;
+  s += `<path d="M0 ${H} L0 40 L14 40 Q22 ${F(H*.5)} 10 ${H} Z" fill="#C2A276" opacity=".7"/>`;
+  // سور طيني وبوابة ولوحة
+  s += `<rect x="0" y="0" width="${W}" height="38" fill="#C9A47A"/><rect x="0" y="0" width="${W}" height="7" fill="#AD875E"/><rect x="0" y="36" width="${W}" height="4" fill="#9A7650" opacity=".7"/>`;
+  for(let yy=12; yy<36; yy+=8){ for(let x=(yy/8)%2?0:18; x<W; x+=36){ s += `<path d="M${x} ${yy} h30" stroke="#B48F65" stroke-width="1" opacity=".7"/>`; } }
+  const gx = W/2;
+  s += `<path d="M${gx-22} 40 V14 Q${gx} -2 ${gx+22} 14 V40 Z" fill="#6B4A2E"/><path d="M${gx-18} 40 V16 Q${gx} 3 ${gx+18} 16 V40 Z" fill="#8A6240"/><path d="M${gx} 8 V40" stroke="#5A3D24" stroke-width="1.5"/>`;
+  const label = cat.length>18 ? cat.slice(0,17)+'…' : cat, lw = Math.max(70, label.length*9+24);
+  s += `<rect x="${F(gx-lw/2)}" y="-2" width="${F(lw)}" height="20" rx="3" fill="#F3E6CC" stroke="#8A6240" stroke-width="1.5"/><text x="${gx}" y="12.5" text-anchor="middle" font-size="12" font-weight="700" fill="#4A3320" font-family="Thmanyah Sans, sans-serif">${escapeHtml(label)}</text>`;
+  // أعشاب
+  for(let i=0;i<Math.round(W*H/2600);i++){ const x=rr(R,20,W-10), yy=rr(R,48,H-6); s+=`<path d="M${F(x)} ${F(yy)} l-1.5 -4 M${F(x)} ${F(yy)} l.3 -5 M${F(x)} ${F(yy)} l2 -3.6" stroke="${i%3?'#5F7A38':'#8FA65A'}" stroke-width=".9" stroke-linecap="round"/>`; }
+  // سواقي الري على طول كل صف
+  rowY.forEach(ry=>{ s += `<path d="M24 ${ry+1} Q${F(W*.5)} ${F(ry+1+rr(R,-3,3))} ${W-8} ${ry+1}" stroke="#7B5636" stroke-width="7" fill="none" stroke-linecap="round" opacity=".85"/><path d="M24 ${ry+1} Q${F(W*.5)} ${F(ry+1+rr(R,-2,2))} ${W-8} ${ry+1}" stroke="#6F9AA3" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".9"/>`; });
+  const step = (W-40-CW*.5)/cols;
+  const placed = [];
+  rows.forEach((r,ri)=>{
+    const k = rows.length>1 ? 0.84 + 0.16*(ri/(rows.length-1)) : 1;
+    r.forEach((x,ci)=>placed.push({x, px: 20 + step*.5 + ((ri%2)?step*.5:0) + ci*step + rr(R,-8,8), py: rowY[ri] + rr(R,-3,3), k}));
+  });
+  const treeG = p => {
+    const sel = gardenSel===p.x.b.id;
+    return `<g class="gtree${sel?' sel':''}" transform="translate(${F(p.px)} ${F(p.py)}) scale(${F(p.k)})" onclick="selectGardenTree('${p.x.b.id}')"><title>${escapeHtml(p.x.b.title)} — ${growthLabel(p.x.g)}</title>${sel?`<ellipse cx="0" cy="1" rx="${p.x.g.stage==='seed'?16:34}" ry="${p.x.g.stage==='seed'?5:9}" fill="none" stroke="#F4D35E" stroke-width="2.5"/>`:''}${treeGroup(sp, p.x.g, bookBestRating(p.x.b), p.x.b.id)}<rect x="${p.x.g.stage==='seed'?-16:-40}" y="${p.x.g.stage==='seed'?-22:-160}" width="${p.x.g.stage==='seed'?32:80}" height="${p.x.g.stage==='seed'?26:165}" fill="transparent"/></g>`;
+  };
+  s += placed.sort((a,b)=>a.py-b.py).map(treeG).join('');
+  if(seeds.length){
+    const nx = 22, nw = W-34;
+    s += `<rect x="${nx}" y="${nurseryTop}" width="${nw}" height="${nurseryH}" rx="4" fill="#7A5434"/><rect x="${nx+5}" y="${nurseryTop+5}" width="${nw-10}" height="${nurseryH-10}" rx="2" fill="#94693F"/>`;
+    s += `<rect x="${nx}" y="${nurseryTop}" width="${nw}" height="${nurseryH}" rx="4" fill="none" stroke="#5C3E22" stroke-width="2"/>`;
+    s += `<rect x="${nx+8}" y="${nurseryTop-11}" width="64" height="15" rx="2" fill="#F3E6CC" stroke="#8A6240"/><text x="${nx+40}" y="${nurseryTop-0.5}" text-anchor="middle" font-size="9" font-weight="700" fill="#4A3320" font-family="Thmanyah Sans, sans-serif">مشتل البذور</text>`;
+    const sstep = (nw-24)/perRow;
+    s += seeds.map((x,i)=>treeG({x, px: nx+12+sstep*(i%perRow+.5) + ((Math.floor(i/perRow)%2)?sstep*.25:0), py: nurseryTop+28+Math.floor(i/perRow)*30, k:1.15})).join('');
+  }
+  return `<svg class="garden-scene" viewBox="0 -4 ${W} ${H+4}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="حوض ${escapeHtml(cat)}">${s}</svg>`;
+}
+function selectGardenTree(id){
+  gardenSel = (gardenSel===id) ? null : id;
+  const y = window.scrollY; rerenderView(); window.scrollTo(0,y);
+}
+function gardenSelCard(list){
+  const x = list.find(it=>it.b.id===gardenSel); if(!x) return '';
+  const b = x.b, g = x.g;
+  return `<div class="gsel-card">
+    <div class="gsel-tree">${bookTreeHtml(b)}</div>
+    <div style="flex:1;min-width:0">
+      <div class="li-title" style="font-size:16px">${escapeHtml(b.title)}</div>
+      <div class="li-sub">${escapeHtml(b.author||'')}${b.author?' · ':''}${growthLabel(g)}</div>
+      ${g.stage==='sapling'&&g.hasPages? `<div class="progress" style="margin-top:6px;max-width:220px"><div style="width:${Math.round(g.progress*100)}%"></div></div>`:''}
+      <div style="margin-top:6px">${bookRatingStars(b)}</div>
+    </div>
+    <button class="btn sm primary" onclick="navigate('book','${b.id}')">صفحة الكتاب</button>
+  </div>`;
 }
 
 function viewGarden(){
@@ -2565,7 +2827,7 @@ function viewGarden(){
   <div class="page-head">
     <div class="eyebrow">بستاني</div>
     <h1>بستانكِ</h1>
-    <p>كل كتاب تضيفينه بذرة، تنمو شتلةً وأنتِ تقرئينه، وتصير شجرة حين تنهينه. لكل تصنيف شجرته الخاصة، وثمارها على قدر تقييمك.</p>
+    <p>كل كتاب تضيفينه بذرة، وحين تقرئينه يصير شتلة تُسقى وتكبر مع كل صفحة، وحين تنهينه يصير شجرة. لكل تصنيف حوضه وشجره، وثماره على قدر تقييمك.</p>
   </div>`;
   if(books.length===0){
     return intro + `<div class="empty"><h3>بستانكِ ما زال أرضًا خالية</h3><p>ازرعي أول كتاب ليبدأ بستانكِ بالنمو.</p><button class="btn primary" onclick="openBookForm()">${ICONS.plus} ازرعي كتابًا</button></div>`;
@@ -2574,10 +2836,8 @@ function viewGarden(){
   const nTree = items.filter(x=>x.g.stage==='tree').length;
   const nSap = items.filter(x=>x.g.stage==='sapling').length;
   const nSeed = items.length - nTree - nSap;
-
   const beds = {};
   items.forEach(x=>{ (beds[x.cat]=beds[x.cat]||[]).push(x); });
-  // التصنيفات ذات الشجرة الافتراضية أولًا حتى تحتفظ بشجرتها
   Object.keys(beds).sort((a,b)=>(DEFAULT_CATEGORY_TREE[b]?1:0)-(DEFAULT_CATEGORY_TREE[a]?1:0)).forEach(gardenSpeciesFor);
   const stageOrder = {tree:0, sapling:1, seed:2};
   const bedList = Object.entries(beds)
@@ -2587,16 +2847,16 @@ function viewGarden(){
 
   return intro + `
   <div class="grid cols-3" style="margin-bottom:16px">
-    <div class="card stat-card"><div class="stat-num">${nTree}</div><div class="stat-label">شجرة مثمرة (كتب قرأتِها)</div></div>
-    <div class="card stat-card"><div class="stat-num">${nSap}</div><div class="stat-label">شتلة تنمو (تقرئينها الآن)</div></div>
-    <div class="card stat-card"><div class="stat-num">${nSeed}</div><div class="stat-label">بذرة تنتظر (لم تبدئي بعد)</div></div>
+    <div class="card stat-card"><div class="stat-num">${nTree}</div><div class="stat-label">شجرة مثمرة</div></div>
+    <div class="card stat-card"><div class="stat-num">${nSap}</div><div class="stat-label">شتلة تُسقى</div></div>
+    <div class="card stat-card"><div class="stat-num">${nSeed}</div><div class="stat-label">بذرة تنتظر</div></div>
   </div>
   <div class="filters" style="align-items:center">
     <select onchange="gardenFilter=this.value; rerenderView()">
       <option value="all" ${gardenFilter==='all'?'selected':''}>عرض: كل البستان</option>
       <option value="grown" ${gardenFilter==='grown'?'selected':''}>عرض: الأشجار والشتلات فقط</option>
     </select>
-    <span style="font-size:12.5px;color:var(--ink-faint)">عدد الثمار على الشجرة = تقييمكِ للكتاب</span>
+    <span class="muted">اضغطي على أي شجرة لتعرفي كتابها</span>
     <button class="btn primary" style="margin-inline-start:auto" onclick="openBookForm()">${ICONS.plus} ازرعي كتابًا</button>
   </div>
   ${bedList.length===0? `<div class="empty"><h3>لا توجد أشجار أو شتلات بعد</h3><p>ابدئي قراءة كتاب لتنبت أول شتلة.</p></div>` :
@@ -2606,27 +2866,27 @@ function viewGarden(){
     const trees = list.filter(x=>x.g.stage==='tree').length;
     return `<section class="garden-bed">
       <div class="garden-bed-head">
-        <div class="gb-icon">${treeSvg(sp,{stage:'tree'},0)}</div>
         <div style="flex:1;min-width:140px">
-          <h3 style="margin:0">${escapeHtml(cat)}</h3>
-          <div style="font-size:12px;color:var(--ink-faint)">${TREE_SPECIES[sp].name} · ${trees} شجرة من ${list.length} كتاب</div>
+          <h3 style="margin:0">حوض ${escapeHtml(cat)}</h3>
+          <div class="muted" style="font-size:12px">${TREE_SPECIES[sp].name} · ${trees} شجرة من ${list.length} كتاب</div>
         </div>
-        <label style="font-size:12px;color:var(--ink-faint);display:flex;align-items:center;gap:6px">نوع الشجرة
+        <label style="font-size:12px;color:var(--ink-faint);display:flex;align-items:center;gap:6px">نوع الشجر
           <select class="quick-select" style="${categoryQuickStyle()}" data-cat="${escapeHtml(cat)}" onchange="setGardenSpecies(this.dataset.cat, this.value)">
             ${SPECIES_ORDER.map(k=>`<option value="${k}" ${k===sp?'selected':''}>${TREE_SPECIES[k].name}</option>`).join('')}
           </select>
         </label>
       </div>
-      <div class="garden-plot">
-        ${list.map((x,i)=>`<div class="garden-tree" style="--d:${Math.min(i,30)*30}ms" onclick="navigate('book','${x.b.id}')" title="${escapeHtml(x.b.title)} — ${growthLabel(x.g)}">
-          ${treeSvg(sp, x.g, bookBestRating(x.b))}
-          <div class="gt-label">${escapeHtml(x.b.title)}</div>
-        </div>`).join('')}
-      </div>
+      ${bedSceneSvg(cat, sp, list)}
+      ${gardenSelCard(list)}
     </section>`;
   }).join('')}
   `;
 }
+let gardenResizeTimer = null, gardenCols = null;
+window.addEventListener('resize', ()=>{
+  clearTimeout(gardenResizeTimer);
+  gardenResizeTimer = setTimeout(()=>{ if(currentView==='garden' && gardenColumns()!==gardenCols){ rerenderView(); } }, 200);
+});
 
 // ============ التشغيل ============
 async function init(){
