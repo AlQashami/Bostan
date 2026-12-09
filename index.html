@@ -299,7 +299,9 @@ input,select,textarea{font-family:inherit;font-size:14px;}
 .gtree.sel{filter:brightness(1.12);}
 .gsel-card{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2);animation:modal-in .2s ease-out;flex-wrap:wrap;}
 .gsel-tree{width:56px;flex:none;}
-.import-review{margin-bottom:18px;}
+.import-review,.dup-review{margin-bottom:18px;}
+.dup-review summary{cursor:pointer;padding:2px 0;}
+.dup-row{flex-wrap:wrap;gap:8px;}
 .import-review summary{cursor:pointer;padding:2px 0;}
 .ir-h{margin:14px 0 6px;font-size:14px;}
 .ir-row{flex-wrap:wrap;gap:8px;}
@@ -1119,6 +1121,7 @@ function viewLibrary(){
     <h1>فهرس المكتبة</h1>
     <p>الكتب التي تملكينها فعليًا — ورقية كانت أو غيرها.</p>
   </div>
+  ${duplicatesHtml()}
   <div class="filters">
     <select id="f-sort" onchange="currentLibrarySort=this.value; filterLibrary()">
       <option value="created-desc" ${currentLibrarySort==='created-desc'?'selected':''}>ترتيب: تاريخ الإضافة (الأحدث أولًا)</option>
@@ -3170,8 +3173,12 @@ function authorSimilar(a,b){
   if(wa.some(w=>wb.some(x=>x===w || dice(x,w)>=.75))) return true;
   return dice(na,nb) >= .55;
 }
+// أرقام الأجزاء والترتيب (٢، الثاني، الثالث...) — اختلافها يعني كتابين مختلفين
+const ORDINALS = {'اول':1,'اولي':1,'ثاني':2,'ثانيه':2,'ثالث':3,'ثالثه':3,'رابع':4,'رابعه':4,'خامس':5,'خامسه':5,'سادس':6,'سابع':7,'ثامن':8,'تاسع':9,'عاشر':10};
+function volumeKey(s){ return normTitle(s).split(' ').map(w=>/^\d+$/.test(w)? String(+w) : (ORDINALS[w]? String(ORDINALS[w]) : '')).filter(Boolean).filter(n=>+n<100).join(','); }
 function titleScore(a,b){
   if(normTitle(a)===normTitle(b)) return 1;
+  if(volumeKey(a)!==volumeKey(b)) return 0;
   const wa=matchWords(a), wb=matchWords(b); if(!wa.length||!wb.length) return 0;
   const [sh,lg] = wa.length<=wb.length ? [wa,wb] : [wb,wa];
   const has = w => lg.some(x=>x===w || (w.length>=4 && x.length>=4 && (x.startsWith(w)||w.startsWith(x))) || (w.length>=5 && dice(x,w)>=.8));
@@ -3202,6 +3209,10 @@ function mergeBookInto(dup, target){
   ['pages','author','category'].forEach(k=>{ if(!target[k] && dup[k]) target[k]=dup[k]; });
   if(Number(dup.rating) && !Number(target.rating)) target.rating = dup.rating;
   if(dup.wantsReread) target.wantsReread = true;
+  if(dup.owned) target.owned = true;
+  if(!target.location && dup.location) target.location = dup.location;
+  ['notes','goldenIdea','summary','impact'].forEach(k=>{ if(!target[k] && dup[k]) target[k]=dup[k]; });
+  if((!target.tags||!target.tags.length) && dup.tags && dup.tags.length) target.tags = dup.tags;
   DB.books = DB.books.filter(b=>b.id!==dup.id);
 }
 
@@ -3270,8 +3281,58 @@ function unmergeImported(readingId){
   importReviewOpen = true; saveDB(); rerenderView(); toast('انفصل وصار كتابًا مستقلًا');
 }
 
+// ===== كاشف الكتب المكررة =====
+// يرجع أزواجًا: {a, b, sure} — sure = نفس العنوان تمامًا ونفس المؤلف (أو مؤلف أحدهما فارغ)
+function findDuplicatePairs(){
+  const ignore = new Set(DB.settings.notDuplicates||[]);
+  const bs = DB.books.map(b=>({b, n:normTitle(b.title), w:matchWords(b.title)}));
+  const pairs = [];
+  for(let i=0;i<bs.length;i++) for(let j=i+1;j<bs.length;j++){
+    const A=bs[i], B=bs[j];
+    if(!A.n || !B.n) continue;
+    if(A.w[0] && B.w[0] && A.w[0][0]!==B.w[0][0] && A.n[0]!==B.n[0]) continue; // تسريع: أول حرف مختلف
+    const key = [A.b.id,B.b.id].sort().join('|'); if(ignore.has(key)) continue;
+    const ts = A.n===B.n ? 1 : titleScore(A.b.title, B.b.title); if(ts < .8) continue;
+    const as = authorSimilar(A.b.author, B.b.author);
+    if(as===false) continue;
+    const one = Math.min(A.w.length, B.w.length)<=1 && Math.min(A.w.join('').length, B.w.join('').length)<5;
+    if(ts<1 && one && as!==true) continue;
+    pairs.push({a:A.b, b:B.b, key, sure: ts===1});
+  }
+  return pairs;
+}
+// أيهما نُبقي: الموجود في دولاب/المملوك/الأقدم/الأغنى بالبيانات
+function keepOrder(x){ return (x.location?8:0) + (x.owned?4:0) + (x.importedFrom?0:2) + (bookReadings(x.id).length?1:0); }
+function mergePair(aId, bId){
+  const a=getBook(aId), b=getBook(bId); if(!a||!b) return;
+  const [keep, drop] = keepOrder(a)>=keepOrder(b) ? [a,b] : [b,a];
+  mergeBookInto(drop, keep); return keep;
+}
+// الدمج التلقائي للمتطابق تمامًا (نفس العنوان + نفس المؤلف أو بدون مؤلف)
+function autoMergeExactDuplicates(){
+  let n=0, guard=0, pairs;
+  while(guard++<500 && (pairs = findDuplicatePairs().filter(p=>p.sure)).length){ mergePair(pairs[0].a.id, pairs[0].b.id); n++; }
+  return n;
+}
+let dupReviewOpen = false;
+function duplicatesHtml(){
+  const pairs = findDuplicatePairs(); if(!pairs.length) return '';
+  const line = x => `<span class="li-title">${escapeHtml(x.title)}</span> <span class="li-sub">${escapeHtml(x.author||'بدون مؤلف')} · ${x.owned?'في المكتبة':'خارج المكتبة'}${bookLocationLabel(x)?' · '+escapeHtml(bookLocationLabel(x)):''}</span>`;
+  return `<details class="card dup-review" ${dupReviewOpen?'open':''} ontoggle="dupReviewOpen=this.open">
+    <summary><b>كتب مكررة محتملة</b> <span class="badge soil">${pairs.length}</span> <span class="muted" style="font-size:12.5px">— راجعيها وادمجي المكرر</span></summary>
+    ${pairs.map((p,i)=>`<div class="list-item dup-row">${numTag(i)}
+      <div style="flex:1;min-width:200px"><div>${line(p.a)}</div><div style="margin-top:4px">${line(p.b)}</div></div>
+      <button class="btn sm primary" onclick="mergeDuplicate('${p.a.id}','${p.b.id}')">دمج</button>
+      <button class="btn sm ghost" onclick="notDuplicate('${p.key}')">مو مكرر</button>
+    </div>`).join('')}
+  </details>`;
+}
+function mergeDuplicate(aId,bId){ const k = mergePair(aId,bId); dupReviewOpen = true; saveDB(); rerenderView(); if(k) toast(`صار كتابًا واحدًا: «${k.title}»`); }
+function notDuplicate(key){ DB.settings.notDuplicates = [...(DB.settings.notDuplicates||[]), key]; dupReviewOpen = true; saveDB(); rerenderView(); }
+
 function runReadingImports(){
   if(dbLoadFailed) return;
+  { const n = autoMergeExactDuplicates(); if(n){ saveDB(); setTimeout(()=>toast(`دُمج ${n} كتاب مكرر بنفس العنوان والمؤلف`), 1200); } }
   // تصحيح: كتب أُضيفت «كيندل» وهي موجودة في الفهرس بعنوان مختلف قليلًا — تُدمج في الأصل
   if((DB.settings.appliedImports||[]).includes('readings-2026') && !DB.settings.appliedImports.includes('fix-fuzzy-merge')){
     let merged = 0;
