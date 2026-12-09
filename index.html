@@ -508,7 +508,17 @@ if(FIREBASE_ENABLED){
 
 if('serviceWorker' in navigator){
   window.addEventListener('load', function(){
-    navigator.serviceWorker.register('./sw.js').catch(function(e){ console.error('تعذر تسجيل service worker', e); });
+    navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then(function(reg){
+      reg.update();
+      // افحصي التحديثات كل ما رجعتِ للتطبيق
+      document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') reg.update(); });
+    }).catch(function(e){ console.error('تعذر تسجيل service worker', e); });
+    // لما تنزل نسخة جديدة: حدّثي الصفحة مرة وحدة تلقائيًا
+    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      if(!hadController || reloaded) return;
+      reloaded = true; window.location.reload();
+    });
   });
 }
 

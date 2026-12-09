@@ -1,9 +1,9 @@
-const CACHE_NAME = 'bostan-cache-v2';
+const CACHE_NAME = 'bostan-cache-v3';
 const APP_SHELL = ['./', './index.html'];
 
 self.addEventListener('install', function(event){
   event.waitUntil(
-    caches.open(CACHE_NAME).then(function(cache){ return cache.addAll(APP_SHELL); })
+    caches.open(CACHE_NAME).then(function(cache){ return cache.addAll(APP_SHELL.map(function(u){ return new Request(u, {cache:'reload'}); })); })
   );
   self.skipWaiting();
 });
@@ -25,7 +25,8 @@ self.addEventListener('fetch', function(event){
   const isPage = req.mode === 'navigate' || (new URL(req.url).origin === self.location.origin && /\/(index\.html)?$/.test(new URL(req.url).pathname));
   if(isPage){
     event.respondWith(
-      fetch(req).then(function(res){
+      // no-cache: يتحقق من GitHub كل مرة بدل الاعتماد على نسخة المتصفح المحفوظة (١٠ دقائق)
+      fetch(req.url, {cache:'no-cache', credentials:'same-origin'}).then(function(res){
         const copy = res.clone();
         caches.open(CACHE_NAME).then(function(cache){ cache.put(req, copy); });
         return res;
