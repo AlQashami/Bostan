@@ -3143,8 +3143,75 @@ const READING_IMPORTS = [{id:'readings-2026', rows:
   ["الشاهد الصامت","أجاثا كريستي","رواية",262,"2026-08-16","2026-08-16",5],
   ["لو أبصرت ثلاثة أيام","هيلين كيلر","تاريخ",47,"","2026-08-17",5]]
 }];
+// ===== مطابقة مرنة للكتب: لا تشترط تطابق العنوان حرفيًا =====
+const MATCH_STOP = new Set(['في','من','على','عن','الي','الى','و','او','مع','كتاب','روايه','جزء','الجزء','ج']);
+const AUTHOR_STOP = new Set(['عبد','ابن','بن','بنت','ابو','د','دكتور','الشيخ','شيخ','محمد']);
+function matchWords(s){ return normTitle(s).split(' ').filter(w=>w && !MATCH_STOP.has(w)); }
+function dice(a,b){
+  a=a.replace(/\s+/g,''); b=b.replace(/\s+/g,''); if(!a||!b) return 0; if(a===b) return 1;
+  const bg = s=>{ const m=new Map(); for(let i=0;i<s.length-1;i++){ const k=s.slice(i,i+2); m.set(k,(m.get(k)||0)+1); } return m; };
+  const A=bg(a), B=bg(b); let inter=0; A.forEach((n,k)=>{ inter += Math.min(n, B.get(k)||0); });
+  return 2*inter/((a.length-1)+(b.length-1)||1);
+}
+// true = نفس المؤلف تقريبًا، false = مختلف، null = لا يمكن الحكم (أحدهما فارغ أو بلغة أخرى)
+function authorSimilar(a,b){
+  const na=normTitle(a).replace(/[غ]/g,'ج'), nb=normTitle(b).replace(/[غ]/g,'ج');
+  if(!na || !nb) return null;
+  // «مجموعة مؤلفين/باحثين» و«مترجم» لا تدل على مؤلف بعينه
+  if(/مجموع|مولفين|باحثين|متعدد|ترجمه|مترجم/.test(na+' '+nb)) return null;
+  const lat = s=>/[a-z]/i.test(s); if(lat(na)!==lat(nb)) return null;
+  const wa = na.split(' ').filter(w=>w.length>=3 && !AUTHOR_STOP.has(w)), wb = nb.split(' ').filter(w=>w.length>=3 && !AUTHOR_STOP.has(w));
+  if(wa.some(w=>wb.some(x=>x===w || dice(x,w)>=.75))) return true;
+  return dice(na,nb) >= .55;
+}
+function titleScore(a,b){
+  if(normTitle(a)===normTitle(b)) return 1;
+  const wa=matchWords(a), wb=matchWords(b); if(!wa.length||!wb.length) return 0;
+  const [sh,lg] = wa.length<=wb.length ? [wa,wb] : [wb,wa];
+  const has = w => lg.some(x=>x===w || (w.length>=4 && x.length>=4 && (x.startsWith(w)||w.startsWith(x))) || (w.length>=5 && dice(x,w)>=.8));
+  if(sh.every(has)) return .85;
+  return dice(wa.join(''), wb.join(''));
+}
+// أفضل كتاب مطابق في الفهرس، أو null
+function findBookFuzzy(title, author, filter){
+  let best=null, bestScore=0;
+  DB.books.forEach(b=>{
+    if(filter && !filter(b)) return;
+    const ts = titleScore(title, b.title); if(ts < .8) return;
+    const as = authorSimilar(author, b.author);
+    if(as===false && (ts<1 || matchWords(title).length<=1)) return;
+    if(ts<1 && as===null && matchWords(title).length<=1 && matchWords(title).join('').length<5 && matchWords(b.title).length>1) return;
+    const sc = ts + (as?0.1:0) + ((b.owned||b.location)?0.05:0);
+    if(sc>bestScore){ best=b; bestScore=sc; }
+  });
+  return best;
+}
+// نقل كل ما يخص الكتاب المكرر إلى الكتاب الأصلي ثم حذف المكرر
+function mergeBookInto(dup, target){
+  const paper = !!(target.owned||target.location);
+  DB.readings.forEach(r=>{ if(r.bookId===dup.id){ r.bookId=target.id; if(paper && r.importedFrom) r.medium='ورقي'; } });
+  DB.quotes.forEach(q=>{ if(q.bookId===dup.id) q.bookId=target.id; });
+  DB.loans.forEach(l=>{ if(l.bookId===dup.id) l.bookId=target.id; });
+  if(dup.status==='قرأته') target.status='قرأته';
+  ['pages','author','category'].forEach(k=>{ if(!target[k] && dup[k]) target[k]=dup[k]; });
+  if(Number(dup.rating) && !Number(target.rating)) target.rating = dup.rating;
+  if(dup.wantsReread) target.wantsReread = true;
+  DB.books = DB.books.filter(b=>b.id!==dup.id);
+}
+
 function runReadingImports(){
   if(dbLoadFailed) return;
+  // تصحيح: كتب أُضيفت «كيندل» وهي موجودة في الفهرس بعنوان مختلف قليلًا — تُدمج في الأصل
+  if((DB.settings.appliedImports||[]).includes('readings-2026') && !DB.settings.appliedImports.includes('fix-fuzzy-merge')){
+    let merged = 0;
+    DB.books.filter(b=>b.importedFrom==='readings-2026').forEach(dup=>{
+      const target = findBookFuzzy(dup.title, dup.author, b=>b.id!==dup.id && !b.importedFrom);
+      if(target){ mergeBookInto(dup, target); merged++; }
+    });
+    DB.settings.appliedImports.push('fix-fuzzy-merge');
+    saveDB();
+    if(merged) setTimeout(()=>toast(`صُحّح ${merged} كتاب: كان موجودًا في مكتبتك فدُمجت قراءته معه`), 900);
+  }
   // تصحيح: «العادات السبع» قراءة واحدة متقطعة (بدأته في أبريل ووقفت ثم أكملته في سبتمبر)
   if((DB.settings.appliedImports||[]).includes('readings-2026') && !DB.settings.appliedImports.includes('fix-habits-one-reading')){
     const rs = DB.readings.filter(r=>r.importedFrom==='readings-2026' && normTitle(getBook(r.bookId)?.title)===normTitle('العادات السبع للناس الأكثر فعالية'));
@@ -3161,7 +3228,7 @@ function runReadingImports(){
   READING_IMPORTS.filter(im=>!done.includes(im.id)).forEach(im=>{
     let added=0, logged=0;
     im.rows.forEach(([title,author,category,pages,start,end,rating],i)=>{
-      let b = findBookByTitle(title);
+      let b = findBookFuzzy(title, author);
       if(!b){
         b = {id:uid(), createdAt:Date.now()+i, title, author, category, pages:String(pages||''), type:'عام', status:'قرأته',
           owned:false, wantsReread:false, notes:'', tags:[], goldenIdea:'', mainIdeas:[], summary:'', applyList:[], impact:'',
