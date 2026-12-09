@@ -1530,12 +1530,16 @@ function saveReadingForm(id){
     endDate: document.getElementById('rf-end').value,
     medium,
     rating: tempRating,
+    notes: document.getElementById('rf-notes').value.trim(),
     reread: document.getElementById('rf-reread').checked,
+    wantsReread: document.getElementById('rf-want-reread').value,
   };
   if(id){ Object.assign(DB.readings.find(r=>r.id===id), data); }
   else{ DB.readings.push(Object.assign({id:uid(), createdAt:Date.now()}, data)); }
   // إذا انتهت القراءة حدّثي حالة الكتاب
   if(data.endDate){ const b=getBook(bookId); if(b) b.status='قرأته'; }
+  // مزامنة رغبة إعادة القراءة مع الكتاب (لتظهر في قائمة "كتب أرغب في إعادتها")
+  if(data.wantsReread==='نعم' || data.wantsReread==='لا'){ const b=getBook(bookId); if(b) b.wantsReread = (data.wantsReread==='نعم'); }
   saveDB(); closeModal();
   render();
 }
