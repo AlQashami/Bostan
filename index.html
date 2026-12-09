@@ -299,6 +299,12 @@ input,select,textarea{font-family:inherit;font-size:14px;}
 .gtree.sel{filter:brightness(1.12);}
 .gsel-card{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2);animation:modal-in .2s ease-out;flex-wrap:wrap;}
 .gsel-tree{width:56px;flex:none;}
+.num-tag{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;margin-inline-end:10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);color:var(--ink-faint);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;vertical-align:middle;}
+.table th.td-num,.table td.td-num{width:34px;text-align:center;color:var(--ink-faint);font-size:12.5px;font-variant-numeric:tabular-nums;}
+.garden-species{margin-bottom:18px;}
+.garden-species summary{cursor:pointer;list-style:none;padding:2px 0;}
+.gs-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px 18px;margin-top:12px;}
+.gs-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed var(--border);}
 .gsel-tree svg{width:100%;height:auto;display:block;}
 .garden-preview svg{width:100%;height:auto;display:block;}
 @media(prefers-reduced-motion:reduce){.garden-scene{animation:none;}}
@@ -427,7 +433,8 @@ body.modal-open{overflow:hidden;}
   .lib-table thead{display:none;}
   .lib-table tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:var(--surface);}
   .lib-table td{padding:0;border:none !important;}
-  .lib-table td.td-title{flex:1 1 calc(100% - 110px);font-weight:600;font-size:14.5px;}
+  .lib-table td.td-num{flex:none;width:auto;min-width:24px;height:24px;padding:0 6px !important;border-radius:999px;background:var(--surface-2);border:1px solid var(--border) !important;display:inline-flex;align-items:center;justify-content:center;font-size:12px;}
+  .lib-table td.td-title{flex:1 1 calc(100% - 150px);font-weight:600;font-size:14.5px;}
   .lib-table td.td-rating{flex:none;}
   .lib-table td.td-author{flex:1 1 100%;font-size:12.5px;color:var(--ink-faint);margin-top:-4px;}
   .lib-table td.td-loc{flex:1 1 100%;}
@@ -1050,17 +1057,20 @@ function barRow(label,count,max){
   </div>`;
 }
 
+// رقم تسلسلي أمام كل كتاب في القوائم
+const numTag = i => `<span class="num-tag">${i+1}</span>`;
+
 function renderCurrentlyReading(){
   const reading = DB.books.filter(b=>b.status==='أقرأ الآن');
   if(reading.length===0) return '';
   return `<div style="display:flex;flex-direction:column;gap:12px">
-    ${reading.map(b=>{
+    ${reading.map((b,i)=>{
       const pages = Number(b.pages)||0;
       const cur = Math.min(Number(b.currentPage)||0, pages||Infinity);
       const pct = pages>0 ? Math.max(0,Math.min(100,Math.round((cur/pages)*100))) : 0;
       return `<div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
-          <div style="cursor:pointer" onclick="navigate('book','${b.id}')"><span class="li-title">${escapeHtml(b.title)}</span><span class="li-sub"> — ${escapeHtml(b.author||'')}</span></div>
+          <div style="cursor:pointer" onclick="navigate('book','${b.id}')">${numTag(i)}<span class="li-title">${escapeHtml(b.title)}</span><span class="li-sub"> — ${escapeHtml(b.author||'')}</span></div>
           ${pages>0? `<div style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-faint)">
             <input type="number" inputmode="numeric" min="0" max="${pages}" value="${cur}" class="page-input" onchange="updateCurrentPage('${b.id}', this.value)">
             <span>من ${pages}</span>
@@ -1132,10 +1142,10 @@ function renderLibraryTable(books){
   }
   const allCategories = [...new Set(DB.books.filter(x=>x.owned).map(x=>x.category).filter(Boolean))];
   return `<p class="muted" style="margin-bottom:8px">${books.length} كتاب</p><table class="table lib-table"><thead><tr>
-    <th>الكتاب</th><th>التقييم</th><th>المؤلف</th><th>المكان</th><th>التصنيف</th><th>الحالة</th><th>معار</th>
+    <th class="td-num">#</th><th>الكتاب</th><th>التقييم</th><th>المؤلف</th><th>المكان</th><th>التصنيف</th><th>الحالة</th><th>معار</th>
   </tr></thead><tbody>
-  ${books.map(b=>{ const loc = bookLocationLabel(b); return `<tr class="clickable" onclick="navigate('book','${b.id}')">
-    <td class="td-title">${escapeHtml(b.title)}</td>
+  ${books.map((b,i)=>{ const loc = bookLocationLabel(b); return `<tr class="clickable" onclick="navigate('book','${b.id}')">
+    <td class="td-num">${i+1}</td><td class="td-title">${escapeHtml(b.title)}</td>
     <td class="td-rating" onclick="event.stopPropagation()">${bookRatingStars(b)}</td>
     <td class="td-author">${b.author? `<span data-author="${escapeHtml(b.author)}" onclick="event.stopPropagation(); filterByAuthor(this.dataset.author)" class="link-like" title="عرض كل كتب هذا المؤلف">${escapeHtml(b.author)}</span>` : '—'}</td>
     <td class="td-loc">${loc? `<span class="loc-line">${ICONS.cabinet}<span>${escapeHtml(loc)}</span></span>` : '<span class="muted">—</span>'}</td>
@@ -1315,12 +1325,11 @@ function viewLog(){
   </div>
   <div style="margin-bottom:16px"><button class="btn primary" onclick="openReadingForm()">${ICONS.plus} تسجيل قراءة جديدة</button></div>
   ${entries.length===0? `<div class="empty"><h3>لم تُسجَّل أي قراءة بعد</h3><p>سجّلي أول كتاب قرأتِه لتبدأ رحلتك هنا.</p></div>` :
-   entries.map(r=>{
+   entries.filter(r=>getBook(r.bookId)||r.manualTitle).map((r,i)=>{
       const b = getBook(r.bookId);
-      if(!b && !r.manualTitle) return '';
       const title = b ? b.title : r.manualTitle;
       const author = b ? (b.author||'') : (r.manualAuthor||'');
-      return `<div class="list-item">
+      return `<div class="list-item">${numTag(i)}
         <div style="${b?'cursor:pointer':''};flex:1" ${b?`onclick="navigate('book','${b.id}')"`:''}>
           <div class="li-title">${escapeHtml(title)} <span style="color:var(--ink-faint);font-weight:400">— ${escapeHtml(author)}</span></div>
           <div class="li-sub">${r.startDate?('بدأت: '+r.startDate):''} ${r.endDate?(' · انتهت: '+r.endDate):' · جارية'} · ${r.medium||''} ${r.reread?' · إعادة قراءة':''}</div>
@@ -1348,10 +1357,10 @@ function isOverdue(loan){
 function viewLoans(){
   const lent = DB.loans.filter(l=>l.type==='lent').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const borrowed = DB.loans.filter(l=>l.type==='borrowed').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  const renderRow = (l)=>{
+  const renderRow = (l,i)=>{
     const b = l.bookId ? getBook(l.bookId) : null;
     const title = b ? b.title : (l.bookTitle||'—');
-    return `<div class="list-item">
+    return `<div class="list-item">${numTag(i)}
       <div style="flex:1;${b?'cursor:pointer':''}" ${b?`onclick="navigate('book','${b.id}')"`:''}>
         <div class="li-title">${escapeHtml(title)}</div>
         <div class="li-sub">${l.type==='lent'?'أعرتِه لـ':'استعرتِه من'} ${escapeHtml(l.person||'—')} · ${l.date||'—'}${l.dueDate?(' · الرجوع المتوقع: '+l.dueDate):''}</div>
@@ -1490,8 +1499,8 @@ function viewWishlist(){
     <button class="btn primary" onclick="addWishlistItem()">${ICONS.plus} إضافة</button>
   </div>
   <div class="card">
-    ${items.length===0 ? `<p style="color:var(--ink-faint);font-size:13px">لا توجد كتب في القائمة حاليًا.</p>` : items.map(item=>`
-      <div class="list-item">
+    ${items.length===0 ? `<p style="color:var(--ink-faint);font-size:13px">لا توجد كتب في القائمة حاليًا.</p>` : items.map((item,i)=>`
+      <div class="list-item">${numTag(i)}
         <div style="flex:1;display:flex;align-items:center;gap:10px">
           <input type="checkbox" ${wishBuying===item.id?'checked':''} onchange="wishBuying=this.checked?'${item.id}':null; rerenderView()">
           <div class="li-title">${escapeHtml(item.title)}</div>
@@ -1554,8 +1563,8 @@ function viewRereadList(){
     <button class="btn primary" onclick="openSuggestionWizard('reread')">${ICONS.review} اقترحي لي من هذه القائمة</button>
   </div>
   <div class="card">
-    ${items.length===0 ? `<p style="color:var(--ink-faint);font-size:13px">لم تُحدَّد أي كتب لإعادة القراءة بعد. افتحي أي كتاب وفعّلي خيار "أرغب في إعادة قراءته".</p>` : items.map(b=>`
-      <div class="list-item">
+    ${items.length===0 ? `<p style="color:var(--ink-faint);font-size:13px">لم تُحدَّد أي كتب لإعادة القراءة بعد. افتحي أي كتاب وفعّلي خيار "أرغب في إعادة قراءته".</p>` : items.map((b,i)=>`
+      <div class="list-item">${numTag(i)}
         <div style="flex:1;cursor:pointer" onclick="navigate('book','${b.id}')">
           <div class="li-title">${escapeHtml(b.title)}</div>
           <div class="li-sub">${escapeHtml(b.author||'')}${b.category?(' · '+escapeHtml(b.category)):''}</div>
@@ -1813,7 +1822,7 @@ function viewBook(bookId){
   <div class="grid cols-2" style="margin-top:14px">
     <div class="card">
       <h3>سجل القراءة</h3>
-      ${bookReadings(b.id).length? bookReadings(b.id).map(r=>`<div class="list-item" style="cursor:pointer" onclick="openReadingForm('${r.id}')"><div><div class="li-title">${r.startDate||'—'} ← ${r.endDate||'جارية'}</div><div class="li-sub">${r.medium||''}${r.reread?' · إعادة قراءة':''}${r.notes?(' · '+escapeHtml(r.notes.slice(0,60))):''}</div></div>${r.rating?starsHtml(r.rating,false):''}</div>`).join('') : `<p class="muted">لم تُسجَّل قراءة لهذا الكتاب بعد.</p>`}
+      ${bookReadings(b.id).length? bookReadings(b.id).map((r,i)=>`<div class="list-item" style="cursor:pointer" onclick="openReadingForm('${r.id}')">${numTag(i)}<div style="flex:1"><div class="li-title">${r.startDate||'—'} ← ${r.endDate||'جارية'}</div><div class="li-sub">${r.medium||''}${r.reread?' · إعادة قراءة':''}${r.notes?(' · '+escapeHtml(r.notes.slice(0,60))):''}</div></div>${r.rating?starsHtml(r.rating,false):''}</div>`).join('') : `<p class="muted">لم تُسجَّل قراءة لهذا الكتاب بعد.</p>`}
     </div>
     <div class="card">
       <h3>الإعارة</h3>
@@ -1879,8 +1888,8 @@ function relatedBooksCard(b){
   if(sameAuthor.length===0 && sameCategory.length===0) return '';
   return `<div class="card" style="margin-top:14px">
     <h3 style="margin-bottom:10px">كتب مرتبطة في مكتبتك</h3>
-    ${sameAuthor.length? `<p class="muted" style="margin-bottom:6px">لنفس المؤلف</p>${sameAuthor.map(x=>`<div class="list-item" onclick="navigate('book','${x.id}')" style="cursor:pointer"><span class="li-title">${escapeHtml(x.title)}</span><span class="li-sub">${x.status||''}</span></div>`).join('')}` : ''}
-    ${sameCategory.length? `<p class="muted" style="margin:${sameAuthor.length?'12px':'0'} 0 6px">من نفس التصنيف — ${escapeHtml(b.category)}</p>${sameCategory.map(x=>`<div class="list-item" onclick="navigate('book','${x.id}')" style="cursor:pointer"><span class="li-title">${escapeHtml(x.title)}</span><span class="li-sub">${escapeHtml(x.author||'')}</span></div>`).join('')}` : ''}
+    ${sameAuthor.length? `<p class="muted" style="margin-bottom:6px">لنفس المؤلف</p>${sameAuthor.map((x,i)=>`<div class="list-item" onclick="navigate('book','${x.id}')" style="cursor:pointer">${numTag(i)}<span class="li-title">${escapeHtml(x.title)}</span><span class="li-sub">${x.status||''}</span></div>`).join('')}` : ''}
+    ${sameCategory.length? `<p class="muted" style="margin:${sameAuthor.length?'12px':'0'} 0 6px">من نفس التصنيف — ${escapeHtml(b.category)}</p>${sameCategory.map((x,i)=>`<div class="list-item" onclick="navigate('book','${x.id}')" style="cursor:pointer">${numTag(i)}<span class="li-title">${escapeHtml(x.title)}</span><span class="li-sub">${escapeHtml(x.author||'')}</span></div>`).join('')}` : ''}
   </div>`;
 }
 
@@ -2054,7 +2063,7 @@ function cabinetAreaHtml(cab){
         <h3 style="margin:0">رف ${r+1} · خانة ${c+1} <span class="muted">(${books.length} كتاب)</span></h3>
         <button class="btn sm ghost" onclick="shelfCell=null; refreshCabinet('${cab.id}')">إغلاق</button>
       </div>
-      ${books.length? books.map(b=>`<div class="list-item compact">
+      ${books.length? books.map((b,i)=>`<div class="list-item compact">${numTag(i)}
         <span class="li-title" style="flex:1;cursor:pointer" onclick="navigate('book','${b.id}')">${escapeHtml(b.title)}</span>
         <button class="btn sm ghost" onclick="unplaceBook('${b.id}','${cab.id}')">إزالة</button>
       </div>`).join('') : `<p class="muted">هذه الخانة فارغة. حدّدي كتبًا من القائمة بالأسفل ثم اضغطي عليها.</p>`}
@@ -2077,7 +2086,7 @@ function shelfPickerHtml(cab){
       <button class="btn sm" onclick="selectAllShelfBooks(${allSel?'false':'true'},'${cab.id}')">${allSel?'إلغاء تحديد الكل':'تحديد الكل ('+books.length+')'}</button>
     </div>
     <div class="picker-list">
-    ${books.map(b=>{ const loc = bookLocationLabel(b); return `<label class="picker-item ${shelfSel.has(b.id)?'sel':''}">
+    ${books.map((b,i)=>{ const loc = bookLocationLabel(b); return `<label class="picker-item ${shelfSel.has(b.id)?'sel':''}">${numTag(i)}
       <input type="checkbox" ${shelfSel.has(b.id)?'checked':''} onchange="toggleShelfSel('${b.id}', this.checked, '${cab.id}')">
       <span style="flex:1;min-width:0"><span class="li-title">${escapeHtml(b.title)}</span>${b.author?`<span class="li-sub"> — ${escapeHtml(b.author)}</span>`:''}${loc?`<span class="li-sub" style="display:block">${escapeHtml(loc)}</span>`:''}</span>
     </label>`; }).join('')}
@@ -2352,7 +2361,7 @@ function viewCalendar(){
   `<div class="timeline">${Object.keys(grouped).sort((a,b)=>a-b).map(m=>`
     <div class="t-month">
       <h4>${months[m]}</h4>
-      ${grouped[m].map(e=>`<div class="list-item" ${e.book?`onclick="navigate('book','${e.book.id}')" style="cursor:pointer"`:''}>
+      ${grouped[m].map((e,i)=>`<div class="list-item" ${e.book?`onclick="navigate('book','${e.book.id}')" style="cursor:pointer"`:''}>${numTag(i)}
         <span class="li-title">${e.type} «${escapeHtml(e.title)}»</span>
         <span class="li-sub">${e.date}</span>
       </div>`).join('')}
@@ -2430,7 +2439,7 @@ function renderInlineSearch(term){
   const total = res.books.length+res.quotes.length;
   if(total===0){ box.innerHTML = `<p style="color:var(--ink-faint)">لا نتائج مطابقة لـ "${escapeHtml(term)}".</p>`; return; }
   let html='';
-  if(res.books.length) html += `<h3>كتب</h3>` + res.books.map(b=>`<div class="list-item" onclick="navigate('book','${b.id}')" style="cursor:pointer"><span class="li-title">${escapeHtml(b.title)}</span><span class="li-sub">${escapeHtml(b.author||'')}</span></div>`).join('');
+  if(res.books.length) html += `<h3>كتب</h3>` + res.books.map((b,i)=>`<div class="list-item" onclick="navigate('book','${b.id}')" style="cursor:pointer">${numTag(i)}<span class="li-title">${escapeHtml(b.title)}</span><span class="li-sub">${escapeHtml(b.author||'')}</span></div>`).join('');
   if(res.quotes.length) html += `<h3 style="margin-top:14px">اقتباسات</h3>` + res.quotes.map(q=>quoteCardHtml(q)).join('');
   box.innerHTML = html;
 }
@@ -2664,18 +2673,119 @@ const TREE_SPECIES = {
     s += fruitsOn(R, m.blobs, rating*2, (x,y)=>`<path d="M${F(x)} ${F(y-3.6)} c2.6 1.2 3.4 3.6 3 5.2 c-.4 1.6 -1.8 2.4 -3 2.4 c-1.2 0 -2.6 -.8 -3 -2.4 c-.4 -1.6 .4 -4 3 -5.2 z" fill="#5B2A5E"/><circle cx="${F(x-1)}" cy="${F(y)}" r=".8" fill="#9A6A9C"/>`, 0, -h-26);
     return s;
   }},
+  sidr:{name:'سدرة', draw(R, rating){
+    const h = rr(R,30,38), lean = rr(R,-6,6);
+    let s = trunkPath(R, 13, 9, h, lean, ['#3E3226','#5D4A37','#7F6850']);
+    [[-34,-h-8,-6],[32,-h-10,6],[lean-10,-h-30,-3],[lean+14,-h-28,3]].forEach(([x,y,b])=>{ s += branch(lean,-h+3,x,y,4,'#5D4A37',b); });
+    const m = canopyMass(R, lean, -h-22, 58, 30, ['#3A4A22','#4D6230','#677D40','#86995A','#B5C48A'], {n:34, blob:.3, speck:40, fringe:6});
+    s += m.svg + fruitsOn(R, m.blobs, rating*3, roundFruit('#C08A2E','#E8C070',2.1), lean, -h-22);
+    return s;
+  }},
+  ghaf:{name:'غافة', draw(R, rating){
+    const h = rr(R,34,42), lean = rr(R,-8,8);
+    let s = trunkPath(R, 11, 7, h, lean, ['#2F2620','#4B3D31','#6E5C4C']);
+    s += branch(lean,-h,-38,-h-12,3.4,'#4B3D31',-6)+branch(lean,-h,40,-h-14,3.4,'#4B3D31',6)+branch(lean,-h,lean,-h-26,3,'#4B3D31');
+    const pal = ['#5B6A48','#6F7F58','#879870','#A4B38C','#CBD5B6'];
+    const m = canopyMass(R, lean, -h-24, 62, 22, pal, {n:26, blob:.36, speck:24, fringe:4});
+    let droop=''; for(let i=0;i<40;i++){ const x=lean+rr(R,-58,58), y=-h-20+Math.abs(x-lean)*.22+rr(R,0,8); droop += `<path d="M${F(x)} ${F(y)} q${F(rr(R,-2,2))} 7 ${F(rr(R,-1.5,1.5))} ${F(rr(R,10,18))}" stroke="${pal[1+Math.floor(R()*3)]}" stroke-width="1.6" stroke-linecap="round" fill="none" stroke-dasharray="1.8 1"/>`; }
+    s += m.svg + droop + fruitsOn(R, m.blobs, rating*2, (x,y)=>`<path d="M${F(x)} ${F(y)} q2 6 -1 12" stroke="#B09A5A" stroke-width="1.6" fill="none" stroke-linecap="round"/>`, lean, -h-24);
+    return s;
+  }},
+  pine:{name:'صنوبرة', draw(R, rating){
+    const h = rr(R,78,92), lean = rr(R,-10,10);
+    let s = trunkPath(R, 9, 6, h, lean, ['#4A2E20','#73462E','#9C6544'], 1.3);
+    s += branch(lean,-h+4,lean-30,-h-6,3.4,'#73462E',-4)+branch(lean,-h+4,lean+30,-h-4,3.4,'#73462E',4);
+    const m = canopyMass(R, lean, -h-12, 60, 18, ['#1C3320','#28472B','#36603A','#4C7C4C','#7FA678'], {n:28, blob:.42, speck:30, fringe:5});
+    s += m.svg + fruitsOn(R, m.blobs, rating*2, (x,y)=>`<ellipse cx="${F(x)}" cy="${F(y)}" rx="2.2" ry="3" fill="#7A4E2A"/><path d="M${F(x-2)} ${F(y-1)} h4 M${F(x-2)} ${F(y+1)} h4" stroke="#4E2F18" stroke-width=".5"/>`, lean, -h-12);
+    return s;
+  }},
+  cedar:{name:'أرزة', draw(R, rating){
+    const h = rr(R,108,124);
+    let s = trunkPath(R, 9, 4, h*.92, 0, ['#3A2A1E','#5A4230','#7C6048']);
+    const pal = ['#14302A','#1E4238','#2B5A4B','#3E7562','#79A895'];
+    // طبقات أفقية مسطحة متدرجة: كل طبقة غصن عريض مائل قليلًا للأسفل عند الأطراف
+    const tiers = 7; let out='';
+    for(let i=0;i<tiers;i++){
+      const t=i/(tiers-1), y=-26-t*(h-34), w=(64-50*t)*rr(R,.9,1.08), th=6+4*(1-t), off=rr(R,-4,4);
+      const plate = (dy, ww, tt, col) => `<path d="M${F(off-ww)} ${F(y+dy+4)} Q${F(off-ww*.5)} ${F(y+dy-tt)} ${F(off)} ${F(y+dy-tt*1.1)} Q${F(off+ww*.5)} ${F(y+dy-tt)} ${F(off+ww)} ${F(y+dy+4)} Q${F(off)} ${F(y+dy+tt*.5)} ${F(off-ww)} ${F(y+dy+4)} Z" fill="${col}"/>`;
+      out += plate(2, w, th, pal[0]) + plate(0, w*.94, th*.9, pal[1]) + plate(-1.5, w*.62, th*.6, pal[2]);
+      for(let k=0;k<Math.round(w/4);k++){ const x=off+rr(R,-w*.9,w*.9), yy=y-rr(R,0,th*.7)+Math.abs(x-off)/w*3; out += `<path d="M${F(x-2.2)} ${F(yy)} q2.2 -2.4 4.4 0" stroke="${R()<.5?pal[3]:pal[2]}" stroke-width="1.2" fill="none" stroke-linecap="round"/>`; }
+      for(let k=0;k<4;k++){ const sd = k%2?1:-1, x=off+sd*w*rr(R,.85,1.02); out += `<path d="M${F(x)} ${F(y+3)} l${F(sd*rr(R,2,5))} ${F(rr(R,1,3))}" stroke="${pal[1]}" stroke-width="2.2" stroke-linecap="round"/>`; }
+    }
+    s += out;
+    for(let i=0;i<Math.min(10,rating*2);i++){ const t=rr(R,.1,.8), y=-26-Math.floor(t*6)/6*(h-34)-6, w=(64-50*t)*.7; s += `<ellipse cx="${F(rr(R,-w,w))}" cy="${F(y)}" rx="2.2" ry="3.2" fill="#8A6A44"/>`; }
+    return s;
+  }},
+  almond:{name:'لوزة مزهرة', draw(R, rating){
+    const h = rr(R,36,44), lean = rr(R,-8,8);
+    let s = trunkPath(R, 8, 5.5, h, lean, ['#2B2420','#463A33','#6B5B50']);
+    [[-32,-h-18,-8],[32,-h-22,8],[lean-6,-h-38,-3],[lean+12,-h-34,4],[-20,-h-4,-4]].forEach(([x,y,b])=>{ s += branch(lean,-h,x,y,2.6,'#463A33',b); });
+    const pal = ['#C9C2C6','#E6E0E2','#F6F2F3','#FFFFFF','#F7D7E0'];
+    let out='', all=[];
+    [[-26,-h-22,20,13],[26,-h-26,22,14],[lean+2,-h-40,24,14]].forEach(c=>{ const m=canopyMass(R,c[0],c[1],c[2],c[3],pal,{n:14,blob:.34,speck:26,fringe:5}); out+=m.svg; all=all.concat(m.blobs); });
+    s += out + fruitsOn(R, all, rating*2, (x,y)=>`<ellipse cx="${F(x)}" cy="${F(y)}" rx="2" ry="2.8" fill="#8FAE5E"/><path d="M${F(x)} ${F(y-2.6)} v5" stroke="#6E8C42" stroke-width=".5"/>`, lean, -h-28);
+    for(let i=0;i<14;i++){ s += `<ellipse cx="${F(rr(R,-40,40))}" cy="${F(rr(R,-3,5))}" rx="1.4" ry=".9" fill="#FFF" opacity=".9"/>`; }
+    return s;
+  }},
+  jacaranda:{name:'جكرندا', draw(R, rating){
+    const h = rr(R,42,50), lean = rr(R,-6,6);
+    let s = trunkPath(R, 9, 6, h, lean, ['#2E2A26','#4A433C','#6E655B']);
+    s += branch(lean,-h,-34,-h-22,3.2,'#4A433C',-6)+branch(lean,-h,34,-h-24,3.2,'#4A433C',6)+branch(lean,-h,lean,-h-36,2.8,'#4A433C');
+    const m = canopyMass(R, lean, -h-30, 58, 28, ['#5B4A8C','#7461A8','#8E7CC4','#AB9BDA','#D8CFF2'], {n:30, blob:.36, speck:34, fringe:5});
+    s += m.svg + fruitsOn(R, m.blobs, rating*2, (x,y)=>`<circle cx="${F(x)}" cy="${F(y)}" r="2.4" fill="#5E7A3A"/><circle cx="${F(x-.7)}" cy="${F(y-.7)}" r=".8" fill="#9CBA70"/>`, lean, -h-30);
+    for(let i=0;i<18;i++){ s += `<ellipse cx="${F(rr(R,-46,46))}" cy="${F(rr(R,-3,5))}" rx="1.6" ry="1" fill="${i%2?'#9C8AD0':'#7E6CB8'}" opacity=".9"/>`; }
+    return s;
+  }},
+  mango:{name:'مانجو', draw(R, rating){
+    const h = rr(R,30,38), lean = rr(R,-4,4);
+    let s = trunkPath(R, 11, 8, h, lean, ['#3A2B20','#5A4432','#7E644C']);
+    s += branch(lean,-h,-22,-h-16,4,'#5A4432',-3)+branch(lean,-h,22,-h-16,4,'#5A4432',3);
+    const m = canopyMass(R, lean, -h-36, 52, 40, ['#0F2A16','#173C1F','#22522B','#346C3B','#6E9E62'], {n:30, blob:.42, speck:30, fringe:5});
+    s += m.svg + fruitsOn(R, m.blobs, rating*2, (x,y)=>`<path d="M${F(x)} ${F(y-6)} v3" stroke="#3D5A25" stroke-width=".7"/><ellipse cx="${F(x)}" cy="${F(y+1)}" rx="3.2" ry="4.6" fill="#E6A321"/><ellipse cx="${F(x+.8)}" cy="${F(y-.8)}" rx="2" ry="2.6" fill="#D9502A" opacity=".75"/>`, lean, -h-36);
+    return s;
+  }},
+  lemon:{name:'ليمونة', draw(R, rating){
+    const h = rr(R,24,30), lean = rr(R,-4,4);
+    let s = trunkPath(R, 7, 5, h, lean, ['#4A3E2A','#6B5C40','#8F7E5E']);
+    s += branch(lean,-h,-16,-h-14,2.6,'#6B5C40',-3)+branch(lean,-h,16,-h-14,2.6,'#6B5C40',3);
+    const m = canopyMass(R, lean, -h-30, 40, 32, ['#2A4A1C','#3A6526','#4F8234','#6EA04A','#A8CC7C'], {n:24, blob:.42, speck:26, fringe:5});
+    s += m.svg + fruitsOn(R, m.blobs, rating*2, (x,y)=>`<ellipse cx="${F(x)}" cy="${F(y)}" rx="3.6" ry="2.8" fill="#F2D230"/><circle cx="${F(x+3.6)}" cy="${F(y)}" r=".8" fill="#E0BC20"/><ellipse cx="${F(x-1)}" cy="${F(y-1)}" rx="1.4" ry=".8" fill="#FFF3A0"/>`, lean, -h-30);
+    return s;
+  }},
+  banana:{name:'موزة', draw(R, rating){
+    const h = rr(R,40,48);
+    let s = `<path d="M-7 0 Q-6 ${F(-h*.5)} -4 ${F(-h)} L4 ${F(-h)} Q6 ${F(-h*.5)} 7 0 Z" fill="#6E8A3E"/><path d="M-5 -2 Q-4 ${F(-h*.5)} -2 ${F(-h)}" stroke="#9AB860" stroke-width="2" fill="none"/>`;
+    for(let k=1;k<5;k++) s += `<path d="M-6 ${F(-h*k/5)} q6 -3 12 0" stroke="#55702E" stroke-width=".8" fill="none" opacity=".7"/>`;
+    const leaves = [];
+    for(let i=0;i<8;i++){ const a = -Math.PI*(0.08+0.84*i/7)+rr(R,-.1,.1); leaves.push({a, L:rr(R,40,54), back:i%2===0}); }
+    const leaf = (f, col, mid) => {
+      const ex = Math.cos(f.a)*f.L, ey = -h + Math.sin(f.a)*f.L*.7 + f.L*.35*Math.abs(Math.cos(f.a));
+      const nx = -Math.sin(f.a)*9, ny = Math.cos(f.a)*5;
+      return `<path d="M0 ${F(-h)} Q${F(ex*.5+nx)} ${F((ey-h)/2-8+ny)} ${F(ex)} ${F(ey)} Q${F(ex*.5-nx)} ${F((ey-h)/2-2-ny)} 0 ${F(-h)} Z" fill="${col}"/><path d="M0 ${F(-h)} Q${F(ex*.5)} ${F((ey-h)/2-5)} ${F(ex)} ${F(ey)}" stroke="${mid}" stroke-width="1" fill="none"/>`;
+    };
+    s += leaves.filter(l=>l.back).map(l=>leaf(l,'#3F7A2C','#8DBA62')).join('');
+    if(rating>0){
+      s += `<path d="M3 ${F(-h+2)} q8 6 6 ${F(14+rating*2)}" stroke="#6E8A3E" stroke-width="2" fill="none"/>`;
+      for(let i=0;i<Math.min(10,rating*2);i++){ const y=-h+8+i*2.4, x=7+(i%2?2.4:-1); s += `<path d="M${F(x)} ${F(y)} q4 1 6 -3" stroke="#E2C23A" stroke-width="2.6" stroke-linecap="round" fill="none"/>`; }
+    }
+    s += leaves.filter(l=>!l.back).map(l=>leaf(l,'#5C9A3A','#B2D689')).join('');
+    return s;
+  }},
 };
-const SPECIES_ORDER = ['palm','olive','oak','cherry','citrus','willow','cypress','pomegranate','apple','fig'];
+const SPECIES_ORDER = ['palm','olive','oak','cherry','citrus','willow','cypress','pomegranate','apple','fig','sidr','ghaf','pine','cedar','almond','jacaranda','mango','lemon','banana'];
 const DEFAULT_CATEGORY_TREE = {'ديني':'palm','تاريخ':'olive','فكر':'oak','رواية':'cherry','تطوير ذات':'citrus','علم نفس':'willow','بدون تصنيف':'cypress'};
 const NO_CATEGORY = 'بدون تصنيف';
 let gardenFilter = 'all';
 let gardenSel = null;
 
 function bookCategoryName(b){ return (b.category||'').trim() || NO_CATEGORY; }
+// الأحواض التي فيها كتب حاليًا (لا نحجز شجرة لتصنيف لم يعد موجودًا)
+function activeCategories(){ return [...new Set(DB.books.map(bookCategoryName))]; }
 function gardenSpeciesFor(cat){
   const map = DB.settings.gardenSpecies;
   if(map[cat] && TREE_SPECIES[map[cat]]) return map[cat];
-  const used = new Set(Object.values(map));
+  const active = new Set(activeCategories());
+  const used = new Set(Object.entries(map).filter(([c])=>active.has(c) && c!==cat).map(([,s])=>s));
   let sp = DEFAULT_CATEGORY_TREE[cat];
   if(!sp || used.has(sp)) sp = SPECIES_ORDER.find(s=>!used.has(s));
   if(!sp){ let h=0; for(const ch of cat) h=(h*31+ch.charCodeAt(0))>>>0; sp = SPECIES_ORDER[h % SPECIES_ORDER.length]; }
@@ -2683,9 +2793,13 @@ function gardenSpeciesFor(cat){
   saveDB();
   return sp;
 }
+// إذا اختيرت شجرة يملكها حوض آخر: يتبادل الحوضان شجرتيهما، فلا يتكرر نوع في حوضين
 function setGardenSpecies(cat, sp){
   if(!TREE_SPECIES[sp]) return;
-  DB.settings.gardenSpecies[cat] = sp;
+  const map = DB.settings.gardenSpecies, old = map[cat];
+  const other = activeCategories().find(c=>c!==cat && map[c]===sp);
+  if(other){ map[other] = old || SPECIES_ORDER.find(s=>!Object.values(map).includes(s)); toast(`حوض ${other} صار ${TREE_SPECIES[map[other]].name}`); }
+  map[cat] = sp;
   saveDB(); rerenderView();
 }
 function bookGrowth(b){
@@ -2750,38 +2864,28 @@ function gardenColumns(){
   const w = window.innerWidth, avail = w>760 ? Math.min(1180, w-230-56) : w-32;
   return Math.max(3, Math.min(10, Math.floor(avail / (w>760 ? 118 : 82))));
 }
-function bedSceneSvg(cat, sp, list){
-  const cols = gardenColumns();
-  gardenCols = cols;
+// حوض واحد داخل البستان: إطار طيني مرتفع، لوحة باسمه، صفوف شجر بسواقٍ، ومشتل للبذور
+function bedPlot(cat, sp, list, cols){
   const grown = list.filter(x=>x.g.stage!=='seed'), seeds = list.filter(x=>x.g.stage==='seed');
   const CW = 120, W = cols*CW + 40;
   const R = mulberry32(seedFrom('bed'+cat));
   const gid = 'gr'+seedFrom(cat);
-  // صفوف البستان: ارتفاع كل صف حسب أطول ما فيه
   const rows = [];
   for(let i=0;i<grown.length;i+=cols) rows.push(grown.slice(i,i+cols));
-  const headroom = r => r.some(x=>x.g.stage==='tree') ? (sp==='palm'||sp==='cypress' ? 150 : 128) : 30 + 70*Math.max(...r.map(x=>x.g.progress||0));
-  let y = 40, rowY = [];
+  const tall = ['palm','cypress','cedar','pine'].includes(sp);
+  const headroom = r => r.some(x=>x.g.stage==='tree') ? (tall ? 150 : 128) : 30 + 70*Math.max(...r.map(x=>x.g.progress||0));
+  let y = 30, rowY = [];
   rows.forEach((r,ri)=>{ const hr = headroom(r); y += ri===0 ? hr+8 : Math.max(52, hr*.62); rowY.push(y); });
-  // المشتل: البذور متقاربة في حوض خشبي
   const SC = 38, perRow = Math.max(4, Math.floor((W-60)/SC)), seedRows = Math.ceil(seeds.length/perRow);
-  const nurseryTop = (rows.length ? y + 26 : 52), nurseryH = seeds.length ? seedRows*30 + 26 : 0;
-  const H = seeds.length ? nurseryTop + nurseryH + 14 : y + 30;
+  const nurseryTop = (rows.length ? y + 26 : 46), nurseryH = seeds.length ? seedRows*30 + 26 : 0;
+  const H = seeds.length ? nurseryTop + nurseryH + 14 : y + 26;
 
   let s = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A9B977"/><stop offset="1" stop-color="#83A055"/></linearGradient></defs>`;
-  s += `<rect x="0" y="34" width="${W}" height="${H-34}" fill="url(#${gid})"/>`;
-  s += `<path d="M0 ${H} L0 40 L14 40 Q22 ${F(H*.5)} 10 ${H} Z" fill="#C2A276" opacity=".7"/>`;
-  // سور طيني وبوابة ولوحة
-  s += `<rect x="0" y="0" width="${W}" height="38" fill="#C9A47A"/><rect x="0" y="0" width="${W}" height="7" fill="#AD875E"/><rect x="0" y="36" width="${W}" height="4" fill="#9A7650" opacity=".7"/>`;
-  for(let yy=12; yy<36; yy+=8){ for(let x=(yy/8)%2?0:18; x<W; x+=36){ s += `<path d="M${x} ${yy} h30" stroke="#B48F65" stroke-width="1" opacity=".7"/>`; } }
-  const gx = W/2;
-  s += `<path d="M${gx-22} 40 V14 Q${gx} -2 ${gx+22} 14 V40 Z" fill="#6B4A2E"/><path d="M${gx-18} 40 V16 Q${gx} 3 ${gx+18} 16 V40 Z" fill="#8A6240"/><path d="M${gx} 8 V40" stroke="#5A3D24" stroke-width="1.5"/>`;
-  const label = cat.length>18 ? cat.slice(0,17)+'…' : cat, lw = Math.max(70, label.length*9+24);
-  s += `<rect x="${F(gx-lw/2)}" y="-2" width="${F(lw)}" height="20" rx="3" fill="#F3E6CC" stroke="#8A6240" stroke-width="1.5"/><text x="${gx}" y="12.5" text-anchor="middle" font-size="12" font-weight="700" fill="#4A3320" font-family="Thmanyah Sans, sans-serif">${escapeHtml(label)}</text>`;
-  // أعشاب
-  for(let i=0;i<Math.round(W*H/2600);i++){ const x=rr(R,20,W-10), yy=rr(R,48,H-6); s+=`<path d="M${F(x)} ${F(yy)} l-1.5 -4 M${F(x)} ${F(yy)} l.3 -5 M${F(x)} ${F(yy)} l2 -3.6" stroke="${i%3?'#5F7A38':'#8FA65A'}" stroke-width=".9" stroke-linecap="round"/>`; }
-  // سواقي الري على طول كل صف
-  rowY.forEach(ry=>{ s += `<path d="M24 ${ry+1} Q${F(W*.5)} ${F(ry+1+rr(R,-3,3))} ${W-8} ${ry+1}" stroke="#7B5636" stroke-width="7" fill="none" stroke-linecap="round" opacity=".85"/><path d="M24 ${ry+1} Q${F(W*.5)} ${F(ry+1+rr(R,-2,2))} ${W-8} ${ry+1}" stroke="#6F9AA3" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".9"/>`; });
+  s += `<rect x="2" y="4" width="${W}" height="${H}" rx="12" fill="#5E4128" opacity=".35"/>`;
+  s += `<rect x="0" y="0" width="${W}" height="${H}" rx="12" fill="#8A6440"/><rect x="0" y="0" width="${W}" height="${H}" rx="12" fill="none" stroke="#A47A50" stroke-width="2" opacity=".8"/>`;
+  s += `<rect x="7" y="7" width="${W-14}" height="${H-14}" rx="8" fill="url(#${gid})"/>`;
+  for(let i=0;i<Math.round(W*H/2600);i++){ const x=rr(R,16,W-14), yy=rr(R,22,H-12); s+=`<path d="M${F(x)} ${F(yy)} l-1.5 -4 M${F(x)} ${F(yy)} l.3 -5 M${F(x)} ${F(yy)} l2 -3.6" stroke="${i%3?'#5F7A38':'#8FA65A'}" stroke-width=".9" stroke-linecap="round"/>`; }
+  rowY.forEach(ry=>{ s += `<path d="M14 ${ry+1} Q${F(W*.5)} ${F(ry+1+rr(R,-3,3))} ${W-14} ${ry+1}" stroke="#7B5636" stroke-width="7" fill="none" stroke-linecap="round" opacity=".85"/><path d="M14 ${ry+1} Q${F(W*.5)} ${F(ry+1+rr(R,-2,2))} ${W-14} ${ry+1}" stroke="#6F9AA3" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".9"/>`; });
   const step = (W-40-CW*.5)/cols;
   const placed = [];
   rows.forEach((r,ri)=>{
@@ -2789,19 +2893,54 @@ function bedSceneSvg(cat, sp, list){
     r.forEach((x,ci)=>placed.push({x, px: 20 + step*.5 + ((ri%2)?step*.5:0) + ci*step + rr(R,-8,8), py: rowY[ri] + rr(R,-3,3), k}));
   });
   const treeG = p => {
-    const sel = gardenSel===p.x.b.id;
-    return `<g class="gtree${sel?' sel':''}" transform="translate(${F(p.px)} ${F(p.py)}) scale(${F(p.k)})" onclick="selectGardenTree('${p.x.b.id}')"><title>${escapeHtml(p.x.b.title)} — ${growthLabel(p.x.g)}</title>${sel?`<ellipse cx="0" cy="1" rx="${p.x.g.stage==='seed'?16:34}" ry="${p.x.g.stage==='seed'?5:9}" fill="none" stroke="#F4D35E" stroke-width="2.5"/>`:''}${treeGroup(sp, p.x.g, bookBestRating(p.x.b), p.x.b.id)}<rect x="${p.x.g.stage==='seed'?-16:-40}" y="${p.x.g.stage==='seed'?-22:-160}" width="${p.x.g.stage==='seed'?32:80}" height="${p.x.g.stage==='seed'?26:165}" fill="transparent"/></g>`;
+    const sel = gardenSel===p.x.b.id, seed = p.x.g.stage==='seed';
+    return `<g class="gtree${sel?' sel':''}" transform="translate(${F(p.px)} ${F(p.py)}) scale(${F(p.k)})" onclick="selectGardenTree('${p.x.b.id}')"><title>${escapeHtml(p.x.b.title)} — ${growthLabel(p.x.g)}</title>${sel?`<ellipse cx="0" cy="1" rx="${seed?16:34}" ry="${seed?5:9}" fill="none" stroke="#F4D35E" stroke-width="2.5"/>`:''}${treeGroup(sp, p.x.g, bookBestRating(p.x.b), p.x.b.id)}<rect x="${seed?-16:-40}" y="${seed?-22:-160}" width="${seed?32:80}" height="${seed?26:165}" fill="transparent"/></g>`;
   };
   s += placed.sort((a,b)=>a.py-b.py).map(treeG).join('');
   if(seeds.length){
-    const nx = 22, nw = W-34;
-    s += `<rect x="${nx}" y="${nurseryTop}" width="${nw}" height="${nurseryH}" rx="4" fill="#7A5434"/><rect x="${nx+5}" y="${nurseryTop+5}" width="${nw-10}" height="${nurseryH-10}" rx="2" fill="#94693F"/>`;
-    s += `<rect x="${nx}" y="${nurseryTop}" width="${nw}" height="${nurseryH}" rx="4" fill="none" stroke="#5C3E22" stroke-width="2"/>`;
+    const nx = 16, nw = W-32;
+    s += `<rect x="${nx}" y="${nurseryTop}" width="${nw}" height="${nurseryH}" rx="4" fill="#7A5434"/><rect x="${nx+5}" y="${nurseryTop+5}" width="${nw-10}" height="${nurseryH-10}" rx="2" fill="#94693F"/><rect x="${nx}" y="${nurseryTop}" width="${nw}" height="${nurseryH}" rx="4" fill="none" stroke="#5C3E22" stroke-width="2"/>`;
     s += `<rect x="${nx+8}" y="${nurseryTop-11}" width="64" height="15" rx="2" fill="#F3E6CC" stroke="#8A6240"/><text x="${nx+40}" y="${nurseryTop-0.5}" text-anchor="middle" font-size="9" font-weight="700" fill="#4A3320" font-family="Thmanyah Sans, sans-serif">مشتل البذور</text>`;
     const sstep = (nw-24)/perRow;
     s += seeds.map((x,i)=>treeG({x, px: nx+12+sstep*(i%perRow+.5) + ((Math.floor(i/perRow)%2)?sstep*.25:0), py: nurseryTop+28+Math.floor(i/perRow)*30, k:1.15})).join('');
   }
-  return `<svg class="garden-scene" viewBox="0 -4 ${W} ${H+4}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="حوض ${escapeHtml(cat)}">${s}</svg>`;
+  // لوحة خشبية على وتدين باسم الحوض ونوع شجره
+  const trees = list.filter(x=>x.g.stage==='tree').length;
+  const label = (cat.length>16 ? cat.slice(0,15)+'…' : cat), sub = `${TREE_SPECIES[sp].name} · ${trees}/${list.length}`;
+  const lw = Math.max(92, Math.max(label.length*9.5, sub.length*6.2)+26), lx = W-lw-16;
+  s += `<path d="M${F(lx+10)} 34 v10 M${F(lx+lw-10)} 34 v10" stroke="#5A3D24" stroke-width="3"/><rect x="${F(lx)}" y="-6" width="${F(lw)}" height="38" rx="4" fill="#F3E6CC" stroke="#8A6240" stroke-width="2"/>`;
+  s += `<text x="${F(lx+lw/2)}" y="10" text-anchor="middle" font-size="13" font-weight="700" fill="#4A3320" font-family="Thmanyah Sans, sans-serif">${escapeHtml(label)}</text><text x="${F(lx+lw/2)}" y="25" text-anchor="middle" font-size="9.5" fill="#7A5A3A" font-family="Thmanyah Sans, sans-serif">${escapeHtml(sub)}</text>`;
+  return {s, W, H};
+}
+// البستان كاملًا: سور طيني ببوابة، ممرات ترابية بين الأحواض، وشجيرات على الممرات
+function gardenSceneSvg(bedList){
+  const perRow = window.innerWidth >= 1100 ? 2 : 1;
+  const cols = Math.max(3, Math.floor(gardenColumns()/perRow));
+  gardenCols = gardenColumns();
+  const WALL = 20, GAP = 30, TOP = 62;
+  const plots = bedList.map(([cat,list])=>Object.assign({cat}, bedPlot(cat, gardenSpeciesFor(cat), list, cols)));
+  const PW = plots[0].W;
+  const colH = Array(perRow).fill(TOP);
+  plots.forEach(p=>{ const c = colH.indexOf(Math.min(...colH)); p.x = WALL+GAP + c*(PW+GAP); p.y = colH[c]; colH[c] += p.H + GAP + 10; });
+  const W = WALL*2 + GAP*(perRow+1) + PW*perRow, H = Math.max(...colH) + WALL - 4;
+  const R = mulberry32(seedFrom('orchard'));
+  let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="#CDB287"/>`;
+  for(let i=0;i<Math.round(W*H/900);i++){ const x=rr(R,WALL,W-WALL), y=rr(R,WALL,H-WALL); s += `<circle cx="${F(x)}" cy="${F(y)}" r="${F(rr(R,.6,1.6))}" fill="${i%2?'#B89A6E':'#DCC49C'}"/>`; }
+  // شجيرات على طول الممرات بمحاذاة السور
+  for(let x=WALL+14; x<W-WALL-10; x+=rr(R,26,46)){ [WALL+8, H-WALL-8].forEach(y=>{ s += `<circle cx="${F(x)}" cy="${F(y)}" r="${F(rr(R,5,8))}" fill="#4E6B32"/><circle cx="${F(x-2)}" cy="${F(y-2)}" r="${F(rr(R,2.5,4))}" fill="#6F9045"/>`; }); }
+  for(let y=TOP+20; y<H-WALL-20; y+=rr(R,30,52)){ [WALL+8, W-WALL-8].forEach(x=>{ s += `<circle cx="${F(x)}" cy="${F(y)}" r="${F(rr(R,5,8))}" fill="#4E6B32"/><circle cx="${F(x-2)}" cy="${F(y-2)}" r="${F(rr(R,2.5,4))}" fill="#6F9045"/>`; }); }
+  plots.forEach(p=>{ s += `<g transform="translate(${p.x} ${p.y})">${p.s}</g>`; });
+  // السور
+  s += `<path d="M0 0 H${W} V${H} H0 Z M${WALL} ${WALL} V${H-WALL} H${W-WALL} V${WALL} Z" fill="#C9A47A" fill-rule="evenodd"/>`;
+  s += `<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#9A7650" stroke-width="3"/><rect x="${WALL}" y="${WALL}" width="${W-WALL*2}" height="${H-WALL*2}" fill="none" stroke="#8A6640" stroke-width="2.5"/>`;
+  for(let x=10; x<W; x+=34){ s += `<path d="M${x} 7 h24 M${x+12} 14 h24" stroke="#B48F65" stroke-width="1"/><path d="M${x} ${H-13} h24 M${x+12} ${H-6} h24" stroke="#B48F65" stroke-width="1"/>`; }
+  for(let y=30; y<H-20; y+=34){ s += `<path d="M6 ${y} v24 M13 ${y+12} v24 M${W-6} ${y} v24 M${W-13} ${y+12} v24" stroke="#B48F65" stroke-width="1"/>`; }
+  // البوابة الرئيسية ولوحتها
+  const gx = W/2;
+  s += `<rect x="${gx-34}" y="-2" width="68" height="${WALL+6}" fill="#CDB287"/><path d="M${gx-40} ${WALL+4} V2 Q${gx} -24 ${gx+40} 2 V${WALL+4}" fill="none" stroke="#9A7650" stroke-width="8"/>`;
+  s += `<path d="M${gx-30} ${WALL+4} V8 l14 -4 V${WALL+2} Z M${gx+30} ${WALL+4} V8 l-14 -4 V${WALL+2} Z" fill="#7A5434" stroke="#5A3D24"/>`;
+  s += `<rect x="${gx-54}" y="${WALL+10}" width="108" height="26" rx="4" fill="#F3E6CC" stroke="#8A6240" stroke-width="2"/><text x="${gx}" y="${WALL+28}" text-anchor="middle" font-size="15" font-weight="700" fill="#4A3320" font-family="Thmanyah Serif Display, Thmanyah Sans, serif">بستاني</text>`;
+  return `<svg class="garden-scene" viewBox="0 -26 ${W} ${H+26}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="البستان">${s}</svg>`;
 }
 function selectGardenTree(id){
   gardenSel = (gardenSel===id) ? null : id;
@@ -2845,6 +2984,11 @@ function viewGarden(){
     .map(([cat,list])=>[cat, list.filter(x=> gardenFilter==='all' || x.g.stage!=='seed')])
     .filter(([cat,list])=>list.length)
     .sort((a,b)=> b[1].filter(x=>x.g.stage==='tree').length - a[1].filter(x=>x.g.stage==='tree').length || b[1].length - a[1].length);
+  bedList.forEach(([cat,list])=>list.sort((a,b)=> stageOrder[a.g.stage]-stageOrder[b.g.stage] || (a.b.title||'').localeCompare(b.b.title||'','ar')));
+  // إصلاح أي تكرار قديم: كل حوض بشجرة مختلفة
+  { const map = DB.settings.gardenSpecies, seen = new Set(); let changed = false;
+    Object.keys(beds).forEach(c=>{ if(seen.has(map[c])){ const free = SPECIES_ORDER.find(s=>!seen.has(s) && !Object.keys(beds).some(o=>map[o]===s)); if(free){ map[c]=free; changed=true; } } seen.add(map[c]); });
+    if(changed) saveDB(); }
 
   return intro + `
   <div class="grid cols-3" style="margin-bottom:16px">
@@ -2860,27 +3004,23 @@ function viewGarden(){
     <span class="muted">اضغطي على أي شجرة لتعرفي كتابها</span>
     <button class="btn primary" style="margin-inline-start:auto" onclick="openBookForm()">${ICONS.plus} ازرعي كتابًا</button>
   </div>
-  ${bedList.length===0? `<div class="empty"><h3>لا توجد أشجار أو شتلات بعد</h3><p>ابدئي قراءة كتاب لتنبت أول شتلة.</p></div>` :
-  bedList.map(([cat,list])=>{
-    const sp = gardenSpeciesFor(cat);
-    list.sort((a,b)=> stageOrder[a.g.stage]-stageOrder[b.g.stage] || (a.b.title||'').localeCompare(b.b.title||'','ar'));
-    const trees = list.filter(x=>x.g.stage==='tree').length;
-    return `<section class="garden-bed">
-      <div class="garden-bed-head">
-        <div style="flex:1;min-width:140px">
-          <h3 style="margin:0">حوض ${escapeHtml(cat)}</h3>
-          <div class="muted" style="font-size:12px">${TREE_SPECIES[sp].name} · ${trees} شجرة من ${list.length} كتاب</div>
-        </div>
-        <label style="font-size:12px;color:var(--ink-faint);display:flex;align-items:center;gap:6px">نوع الشجر
-          <select class="quick-select" style="${categoryQuickStyle()}" data-cat="${escapeHtml(cat)}" onchange="setGardenSpecies(this.dataset.cat, this.value)">
-            ${SPECIES_ORDER.map(k=>`<option value="${k}" ${k===sp?'selected':''}>${TREE_SPECIES[k].name}</option>`).join('')}
-          </select>
-        </label>
-      </div>
-      ${bedSceneSvg(cat, sp, list)}
-      ${gardenSelCard(list)}
-    </section>`;
-  }).join('')}
+  ${bedList.length===0? `<div class="empty"><h3>لا توجد أشجار أو شتلات بعد</h3><p>ابدئي قراءة كتاب لتنبت أول شتلة.</p></div>` : `
+  <section class="garden-bed">
+    ${gardenSceneSvg(bedList)}
+    ${gardenSelCard(items)}
+  </section>
+  <details class="card garden-species">
+    <summary><b>أحواض البستان وأشجارها</b> <span class="muted" style="font-size:12px">— لكل حوض شجرة لا تتكرر</span></summary>
+    <div class="gs-list">
+    ${bedList.map(([cat,list])=>{ const sp=gardenSpeciesFor(cat), used=new Map(activeCategories().map(c=>[DB.settings.gardenSpecies[c],c])); return `
+      <div class="gs-row">
+        <div style="flex:1;min-width:0"><b>${escapeHtml(cat)}</b> <span class="muted" style="font-size:12px">${list.filter(x=>x.g.stage==='tree').length} شجرة من ${list.length}</span></div>
+        <select class="quick-select" style="${categoryQuickStyle()}" data-cat="${escapeHtml(cat)}" onchange="setGardenSpecies(this.dataset.cat, this.value)">
+          ${SPECIES_ORDER.map(k=>`<option value="${k}" ${k===sp?'selected':''}>${TREE_SPECIES[k].name}${k!==sp&&used.has(k)?` (${escapeHtml(used.get(k))})`:''}</option>`).join('')}
+        </select>
+      </div>`; }).join('')}
+    </div>
+  </details>`}
   `;
 }
 let gardenResizeTimer = null, gardenCols = null;
