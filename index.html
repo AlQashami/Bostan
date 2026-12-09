@@ -954,9 +954,12 @@ function viewDashboard(){
   const monthCount = Array(12).fill(0);
   finished.filter(r=>(r.endDate||'').slice(0,4)===curYear).forEach(r=>{ const m = Number((r.endDate||'').slice(5,7))-1; if(m>=0) monthCount[m]++; });
 
-  // هدف القراءة السنوي
-  const yearlyGoal = DB.settings.readingGoals[curYear] || 0;
-  const finishedThisYear = finished.filter(r=>(r.endDate||'').slice(0,4)===curYear).length;
+  // هدف القراءة السنوي (في ديسمبر: حصاد السنة + هدف السنة القادمة)
+  const gYear = goalYear();
+  const yearlyGoal = DB.settings.readingGoals[gYear] || 0;
+  const finishedThisYear = finished.filter(r=>(r.endDate||'').slice(0,4)===gYear).length;
+  const curYearDone = finished.filter(r=>(r.endDate||'').slice(0,4)===curYear);
+  const curYearPages = curYearDone.reduce((s,r)=>s+(Number(getBook(r.bookId)?.pages)||0),0);
 
   return `
   <div class="page-head">
@@ -966,7 +969,8 @@ function viewDashboard(){
   </div>
 
   ${presetBannerHtml()}
-  <div class="card" style="margin-bottom:18px" id="goal-card">${goalCardHtml(curYear, yearlyGoal, finishedThisYear)}</div>
+  ${gYear!==curYear && curYearDone.length? yearHarvestHtml(curYear, curYearDone.length, curYearPages) : ''}
+  <div class="card" style="margin-bottom:18px" id="goal-card">${goalCardHtml(gYear, yearlyGoal, finishedThisYear)}</div>
 
   <div class="grid cols-4" style="margin-bottom:18px">
     <div class="card stat-card"><div class="stat-num">${totalRead}</div><div class="stat-label">كتاب مقروء</div></div>
@@ -1021,12 +1025,22 @@ function viewDashboard(){
 }
 
 let goalEditing = false;
+// السنة التي نخطط لها: في ديسمبر السنة شبه منتهية، فالهدف للسنة القادمة
+function goalYear(){ const d = new Date(); return String(d.getFullYear() + (d.getMonth()===11 ? 1 : 0)); }
+function yearHarvestHtml(year, count, pages){
+  return `<div class="card year-harvest" style="margin-bottom:18px;cursor:pointer" onclick="reviewYear=${year}; navigate('review')">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div><h3 style="margin:0 0 4px">حصاد ${year}</h3><p class="muted" style="margin:0">قرأتِ ${count} كتابًا${pages?` بمجموع ${pages.toLocaleString('ar')} صفحة`:''} هذا العام 🌳</p></div>
+      <span class="btn sm">المراجعة السنوية ›</span>
+    </div></div>`;
+}
 function goalCardHtml(curYear, yearlyGoal, finishedThisYear){
+  const nextYear = curYear !== String(new Date().getFullYear());
   if(goalEditing || !yearlyGoal){
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div>
         <h3 style="margin-bottom:4px">هدف القراءة لعام ${curYear}</h3>
-        <p class="muted" style="margin:0">كم كتابًا تودّين قراءته هذا العام؟</p>
+        <p class="muted" style="margin:0">${nextYear? 'كم كتابًا تودّين قراءته العام القادم؟' : 'كم كتابًا تودّين قراءته هذا العام؟'}</p>
       </div>
       <div class="inline-add" style="margin:0">
         <input id="yg-target" type="number" inputmode="numeric" min="1" value="${yearlyGoal||''}" placeholder="مثلًا ٢٤" style="width:110px" onkeydown="if(event.key==='Enter') saveYearlyGoal()">
@@ -1040,10 +1054,10 @@ function goalCardHtml(curYear, yearlyGoal, finishedThisYear){
       <button class="btn sm ghost" onclick="goalEditing=true; rerenderView()">${ICONS.edit} تعديل</button>
     </div>
     <div class="progress thick"><div style="width:${Math.min(100,Math.round(finishedThisYear/yearlyGoal*100))}%"></div></div>
-    ${finishedThisYear>=yearlyGoal? `<p style="color:var(--primary-dark);font-size:12.5px;margin-top:8px">حقّقتِ هدفكِ لهذا العام! 🎉</p>` : ''}`;
+    ${nextYear? `<p class="muted" style="font-size:12.5px;margin-top:8px">يبدأ العدّ مع أول يناير ${curYear}.</p>` : (finishedThisYear>=yearlyGoal? `<p style="color:var(--primary-dark);font-size:12.5px;margin-top:8px">حقّقتِ هدفكِ لهذا العام! 🎉</p>` : '')}`;
 }
 function saveYearlyGoal(){
-  const curYear = String(new Date().getFullYear());
+  const curYear = goalYear();
   const val = Number(document.getElementById('yg-target').value);
   if(!val || val<1){ toast('اكتبي رقمًا أكبر من صفر'); return; }
   DB.settings.readingGoals[curYear] = val;
@@ -1051,7 +1065,7 @@ function saveYearlyGoal(){
   saveDB(); rerenderView(); toast('حُفظ الهدف');
 }
 function clearYearlyGoal(){
-  delete DB.settings.readingGoals[String(new Date().getFullYear())];
+  delete DB.settings.readingGoals[goalYear()];
   goalEditing = false;
   saveDB(); rerenderView();
 }
