@@ -299,6 +299,81 @@ input,select,textarea{font-family:inherit;font-size:14px;}
 .gtree.sel{filter:brightness(1.12);}
 .gsel-card{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2);animation:modal-in .2s ease-out;flex-wrap:wrap;}
 .gsel-tree{width:56px;flex:none;}
+/* ===== لوحة البيانات ===== */
+.data-dash{margin-top:22px;}
+.dd-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
+.kpi-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px;}
+.kpi .stat-num{font-size:26px;}
+.kpi-sub{font-size:11.5px;color:var(--ink-faint);margin-top:4px;}
+.delta{font-size:11.5px;font-weight:600;}
+.delta.up{color:var(--primary-dark);} .delta.down{color:var(--danger);}
+.insights ul{margin:6px 0 0;padding-inline-start:18px;display:grid;gap:7px;font-size:14px;line-height:1.7;color:var(--ink-soft);}
+.insights b{color:var(--ink);}
+.insights{margin-bottom:14px;}
+.dd-charts{gap:14px;}
+.dd-charts .card h3{font-size:15px;margin-bottom:10px;}
+.vbars{display:flex;align-items:flex-end;gap:4px;}
+.vb-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative;cursor:default;outline:none;}
+.vb-bar{width:100%;max-width:34px;background:var(--primary);border-radius:4px 4px 0 0;transition:filter .15s;}
+.vb-bar.hl{background:var(--primary-dark);}
+.vb-val{font-size:10.5px;color:var(--ink-soft);margin-bottom:3px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.vb-lbl{font-size:10px;color:var(--ink-faint);margin-top:5px;white-space:nowrap;overflow:hidden;max-width:100%;text-overflow:clip;}
+.vb-col:hover .vb-bar,.vb-col:focus .vb-bar,.hb-row:hover .hb-bar{filter:brightness(1.15);}
+.vb-col[data-tip]:hover::after,.vb-col[data-tip]:focus::after,.hb-row[data-tip]:not([data-tip=""]):hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 4px);inset-inline-start:50%;transform:translateX(50%);background:var(--ink);color:var(--surface);font-size:12px;padding:5px 9px;border-radius:7px;white-space:nowrap;z-index:5;pointer-events:none;box-shadow:var(--shadow);}
+.hbars{display:grid;gap:8px;}
+.hb-row{display:grid;grid-template-columns:minmax(70px,32%) 1fr auto;align-items:center;gap:10px;font-size:13px;position:relative;}
+.hb-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-soft);}
+.hb-track{height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden;}
+.hb-bar{display:block;height:100%;background:var(--primary);border-radius:5px;}
+.hb-val{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;}
+.hb-val small{font-weight:400;color:var(--ink-faint);font-size:11.5px;}
+.records{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:13.5px;}
+.records li{display:flex;gap:10px;align-items:baseline;border-bottom:1px dashed var(--border);padding-bottom:6px;}
+.records li span{flex:none;width:96px;color:var(--ink-faint);font-size:12.5px;}
+.lib-health{margin-top:14px;}
+.lh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;}
+.lh-grid div{display:flex;flex-direction:column;gap:2px;}
+.lh-grid b{font-family:var(--font-display);font-size:22px;}
+.lh-grid span{font-size:12.5px;color:var(--ink-faint);}
+/* ===== الأهداف ===== */
+.goals-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+.goal-add{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding:10px;background:var(--surface-2);border-radius:10px;}
+.goals-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:14px;}
+.goal-item{border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface);}
+.gi-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:8px;}
+.gi-title{font-weight:600;font-size:14px;}
+.gi-status{flex:none;font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--border);}
+.gi-status.good{background:var(--primary-tint);color:var(--primary-dark);border-color:transparent;}
+.gi-status.ok{background:var(--gold-tint);color:var(--ink);border-color:transparent;}
+.gi-status.warn{background:var(--soil-tint);color:var(--danger);border-color:transparent;}
+.gi-status.muted{color:var(--ink-faint);}
+.goal-item .progress{position:relative;overflow:visible;}
+.gi-mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.55;border-radius:1px;}
+.gi-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--ink-faint);flex-wrap:wrap;}
+.gi-actions{display:flex;align-items:center;gap:4px;}
+.gi-actions input{width:72px;padding:4px 6px;font-size:12.5px;}
+/* ===== الحصاد ===== */
+.year-harvest{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px;cursor:pointer;background:linear-gradient(135deg,var(--primary-tint),var(--gold-tint));}
+.yh-text{flex:1;min-width:160px;}
+.yh-nums{display:flex;gap:18px;flex-wrap:wrap;}
+.yh-nums div,.rh-nums div{display:flex;flex-direction:column;align-items:center;}
+.yh-nums b{font-family:var(--font-display);font-size:22px;}
+.yh-nums span,.rh-nums span{font-size:11.5px;opacity:.8;}
+.rh-nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px;margin-top:16px;}
+.rh-nums b{font-family:var(--font-display);font-size:30px;}
+.hl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:14px;}
+.hl-card{padding:14px;}
+.hl-t{font-size:12px;color:var(--ink-faint);}
+.hl-b{font-family:var(--font-display);font-size:18px;margin:4px 0 2px;line-height:1.4;}
+.hl-s{font-size:12.5px;color:var(--ink-soft);}
+.chips-wrap{display:flex;flex-wrap:wrap;gap:6px;}
+.chip-book{font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;}
+.chip-book.plain{cursor:default;}
+.chip-book:hover{border-color:var(--primary);}
+.ym-row{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--border);}
+.ym-m{flex:none;width:64px;font-weight:600;font-size:13px;padding-top:4px;}
+.cmp-table td:first-child{color:var(--ink-soft);}
+@media(max-width:760px){ .kpi .stat-num{font-size:22px;} .records li span{width:80px;} .rh-nums b{font-size:24px;} }
 .import-review,.dup-review{margin-bottom:18px;}
 .dup-review summary{cursor:pointer;padding:2px 0;}
 .dup-row{flex-wrap:wrap;gap:8px;}
@@ -911,6 +986,359 @@ function renderView(){
 }
 
 // ============ لوحة التحكم ============
+// ============ تحليلات القراءة (مشتركة بين لوحة التحكم والحصاد والأهداف) ============
+const AR_MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const AR_MONTHS_SHORT = ['ينا','فبر','مار','أبر','ماي','يون','يول','أغس','سبت','أكت','نوف','ديس'];
+const AR_DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const fmtN = n => Math.round(Number(n)||0).toLocaleString('ar');
+const fmt1 = n => (Math.round((Number(n)||0)*10)/10).toLocaleString('ar');
+const dayMs = 864e5;
+const toDay = s => { const [y,m,d] = String(s).split('-').map(Number); return Date.UTC(y,(m||1)-1,d||1)/dayMs; };
+const isoOf = day => new Date(day*dayMs).toISOString().slice(0,10);
+const arDate = s => { if(!s) return ''; const [y,m,d]=s.split('-').map(Number); return `${d} ${AR_MONTHS[m-1]}`; };
+const isRealAuthor = a => a && !/مجموع|مؤلفين|مولفين|باحثين/.test(a);
+
+// كل قراءة منتهية مع بيانات كتابها
+function readingRecords(){
+  return DB.readings.filter(r=>r.endDate && /^\d{4}-\d{2}-\d{2}$/.test(r.endDate)).map(r=>{
+    const b = getBook(r.bookId);
+    const title = b ? b.title : r.manualTitle;
+    if(!title) return null;
+    const start = /^\d{4}-\d{2}-\d{2}$/.test(r.startDate||'') && r.startDate<=r.endDate ? r.startDate : '';
+    return { r, b, title, author: ((b?b.author:r.manualAuthor)||'').trim(), cat: b?bookCategoryName(b):NO_CATEGORY,
+      pages: Number(b?.pages)||0, rating: Number(r.rating)||0, end: r.endDate, start,
+      days: start ? toDay(r.endDate)-toDay(start)+1 : 0, medium: r.medium||'غير محدد', reread: !!r.reread, id: r.id };
+  }).filter(Boolean);
+}
+function yearsWithData(){ return [...new Set(readingRecords().map(x=>x.end.slice(0,4)))].sort(); }
+function yearElapsed(year){
+  const now = Date.now(), s = Date.UTC(+year,0,1), e = Date.UTC(+year+1,0,1);
+  return Math.max(0, Math.min(1, (now-s)/(e-s)));
+}
+function countBy(arr, key){ const m = new Map(); arr.forEach(x=>{ const k = typeof key==='function'?key(x):x[key]; m.set(k,(m.get(k)||0)+1); }); return m; }
+function avg(arr){ return arr.length ? arr.reduce((s,v)=>s+v,0)/arr.length : 0; }
+function median(arr){ if(!arr.length) return 0; const a=[...arr].sort((x,y)=>x-y), m=Math.floor(a.length/2); return a.length%2? a[m] : (a[m-1]+a[m])/2; }
+
+// كل الإحصاءات لسنة معيّنة (نص مثل '2026') أو لكل السنوات (null)
+function statsFor(year){
+  const all = readingRecords();
+  const recs = year ? all.filter(x=>x.end.slice(0,4)===year) : all;
+  const before = year ? all.filter(x=>x.end < year+'-01-01') : [];
+  const s = { year, recs, n: recs.length };
+  s.pages = recs.reduce((t,x)=>t+x.pages,0);
+  const withPages = recs.filter(x=>x.pages);
+  s.avgPages = avg(withPages.map(x=>x.pages));
+  const rated = recs.filter(x=>x.rating);
+  s.avgRating = avg(rated.map(x=>x.rating)); s.ratedN = rated.length;
+  s.ratingDist = [1,2,3,4,5].map(k=>rated.filter(x=>Math.round(x.rating)===k).length);
+  s.topRated = rated.filter(x=>x.rating>=5);
+  // الأشهر
+  s.months = AR_MONTHS.map((_,i)=>{ const mm = recs.filter(x=>+x.end.slice(5,7)===i+1); return {books:mm.length, pages:mm.reduce((t,x)=>t+x.pages,0), list:mm}; });
+  const bm = s.months.reduce((b,m,i)=> m.books>s.months[b].books || (m.books===s.months[b].books && m.pages>s.months[b].pages) ? i : b, 0);
+  s.bestMonth = s.n ? {i:bm, ...s.months[bm]} : null;
+  s.activeMonths = s.months.filter(m=>m.books).length;
+  s.byDow = AR_DAYS.map((_,i)=>recs.filter(x=>new Date(toDay(x.end)*dayMs).getUTCDay()===i).length);
+  // المدة والسرعة
+  const timed = recs.filter(x=>x.days);
+  s.timedN = timed.length;
+  s.avgDays = avg(timed.map(x=>x.days)); s.medianDays = median(timed.map(x=>x.days));
+  s.oneDay = timed.filter(x=>x.days===1).length;
+  const paced = timed.filter(x=>x.pages);
+  paced.forEach(x=>x.pace = x.pages/x.days);
+  s.pace = paced.length ? paced.reduce((t,x)=>t+x.pages,0)/paced.reduce((t,x)=>t+x.days,0) : 0;
+  s.fastest = paced.length ? paced.reduce((a,x)=>x.pace>a.pace?x:a) : null;
+  s.slowest = timed.length ? timed.reduce((a,x)=>x.days>a.days?x:a) : null;
+  s.durBuckets = [['يوم واحد',1,1],['2–3 أيام',2,3],['4–7 أيام',4,7],['8–30 يومًا',8,30],['أكثر من شهر',31,1e9]].map(([l,a,b])=>({label:l, value:timed.filter(x=>x.days>=a&&x.days<=b).length}));
+  s.lenBuckets = [['أقل من 150',0,149],['150–249',150,249],['250–349',250,349],['350–499',350,499],['500 فأكثر',500,1e9]].map(([l,a,b])=>({label:l, value:withPages.filter(x=>x.pages>=a&&x.pages<=b).length}));
+  s.longest = withPages.length ? withPages.reduce((a,x)=>x.pages>a.pages?x:a) : null;
+  s.shortest = withPages.length ? withPages.reduce((a,x)=>x.pages<a.pages?x:a) : null;
+  s.longBooks = withPages.filter(x=>x.pages>=400).length;
+  // التصنيفات والمؤلفون والوسائل
+  s.cats = [...countBy(recs,'cat')].map(([cat,n])=>{ const l=recs.filter(x=>x.cat===cat), rr=l.filter(x=>x.rating); return {cat, n, pages:l.reduce((t,x)=>t+x.pages,0), avgRating:avg(rr.map(x=>x.rating)), ratedN:rr.length}; }).sort((a,b)=>b.n-a.n);
+  s.favCat = s.cats.filter(c=>c.ratedN>=3).sort((a,b)=>b.avgRating-a.avgRating || b.n-a.n)[0] || null;
+  const authored = recs.filter(x=>isRealAuthor(x.author));
+  s.authors = [...countBy(authored, x=>x.author)].map(([a,n])=>{ const rr=authored.filter(x=>x.author===a && x.rating); return {a, n, avgRating:avg(rr.map(x=>x.rating))}; }).sort((a,b)=>b.n-a.n || b.avgRating-a.avgRating);
+  s.distinctAuthors = s.authors.length;
+  const seen = new Set(before.filter(x=>isRealAuthor(x.author)).map(x=>normTitle(x.author)));
+  s.newAuthorList = year ? s.authors.filter(a=>!seen.has(normTitle(a.a))) : [];
+  s.newAuthors = s.newAuthorList.length;
+  s.hasHistory = before.length > 0;
+  s.mediums = [...countBy(recs,'medium')].map(([m,n])=>({m,n})).sort((a,b)=>b.n-a.n);
+  s.rereads = recs.filter(x=>x.reread).length;
+  // الاستمرارية: أطول انقطاع، أفضل أسبوع، أقصى عدد كتب متزامنة، أيام القراءة
+  const ends = recs.map(x=>({d:toDay(x.end), x})).sort((a,b)=>a.d-b.d);
+  s.longestGap = null;
+  for(let i=1;i<ends.length;i++){ const g = ends[i].d-ends[i-1].d; if(!s.longestGap || g>s.longestGap.days) s.longestGap = {days:g, from:ends[i-1].x, to:ends[i].x}; }
+  s.bestWeek = 0; s.bestWeekStart = null;
+  for(let i=0,j=0;j<ends.length;j++){ while(ends[j].d-ends[i].d>6) i++; if(j-i+1>s.bestWeek){ s.bestWeek=j-i+1; s.bestWeekStart=ends[i].x.end; } }
+  const ev = []; timed.forEach(x=>{ ev.push([toDay(x.start),1],[toDay(x.end)+1,-1]); });
+  ev.sort((a,b)=>a[0]-b[0] || a[1]-b[1]); let cur=0; s.maxConcurrent=0; ev.forEach(e=>{ cur+=e[1]; s.maxConcurrent=Math.max(s.maxConcurrent,cur); });
+  const ys = year ? toDay(year+'-01-01') : -1e9, ye = year ? toDay(year+'-12-31') : 1e9;
+  const iv = timed.map(x=>[Math.max(ys,toDay(x.start)), Math.min(ye,toDay(x.end))]).filter(v=>v[0]<=v[1]).sort((a,b)=>a[0]-b[0]);
+  s.readingDays = 0; let ce=-1e12; iv.forEach(([a,b])=>{ if(a>ce){ s.readingDays += b-a+1; ce=b; } else if(b>ce){ s.readingDays += b-ce; ce=b; } });
+  s.first = ends[0]?.x || null; s.last = ends[ends.length-1]?.x || null;
+  s.quotes = DB.quotes.filter(q=>!year || (q.createdAt && new Date(q.createdAt).getFullYear()===+year)).length;
+  s.paper = recs.filter(x=>x.medium==='ورقي').length;
+  s.fromOwned = recs.filter(x=>x.b && x.b.owned && !before.some(y=>y.b && y.b.id===x.b.id)).length;
+  // توقع نهاية السنة (للسنة الجارية فقط)
+  const el = year ? yearElapsed(year) : 1;
+  s.elapsed = el; s.projection = (year && el>0 && el<1) ? Math.round(s.n/el) : null;
+  return s;
+}
+// صحة المكتبة (كل الوقت)
+function libraryStats(){
+  const owned = DB.books.filter(b=>b.owned);
+  const readIds = new Set(readingRecords().filter(x=>x.b).map(x=>x.b.id));
+  DB.books.forEach(b=>{ if(b.status==='قرأته') readIds.add(b.id); });
+  const unread = owned.filter(b=>!readIds.has(b.id));
+  const unreadPages = unread.reduce((t,b)=>t+(Number(b.pages)||0),0);
+  const last365 = readingRecords().filter(x=>toDay(x.end) >= Date.now()/dayMs-365);
+  const pagesPerDay = last365.reduce((t,x)=>t+x.pages,0)/365;
+  const booksPerMonth = last365.length/12;
+  return { owned: owned.length, ownedRead: owned.length-unread.length, unread: unread.length, unreadPages,
+    placed: owned.filter(b=>b.location).length, cabinets: DB.cabinets.length,
+    wishlist: DB.wishlist.filter(w=>!w.bought).length, loansOut: DB.loans.filter(l=>!l.returned).length,
+    monthsToClear: booksPerMonth ? unread.length/booksPerMonth : null, pagesPerDay };
+}
+
+// ===== عناصر الرسوم (لون واحد، تلميح عند المرور، الأرقام بلون النص) =====
+function vbarsHtml(items, o){
+  o = o||{}; const max = Math.max(1, ...items.map(i=>i.value)), h = o.h||120;
+  return `<div class="vbars" style="height:${h+34}px" role="img" aria-label="${escapeHtml(o.aria||'')}">${items.map(i=>`
+    <div class="vb-col" data-tip="${escapeHtml(i.tip||(i.label+': '+fmtN(i.value)))}" tabindex="0">
+      <span class="vb-val">${i.value? (o.fmt?o.fmt(i.value):fmtN(i.value)) : ''}</span>
+      <div class="vb-bar ${i.hl?'hl':''}" style="height:${i.value? Math.max(4, i.value/max*h) : 2}px"></div>
+      <span class="vb-lbl">${escapeHtml(i.label)}</span>
+    </div>`).join('')}</div>`;
+}
+function hbarsHtml(items, o){
+  o = o||{}; if(!items.length) return `<p class="muted" style="font-size:13px">لا توجد بيانات كافية.</p>`;
+  const max = Math.max(1, ...items.map(i=>i.value));
+  return `<div class="hbars">${items.map(i=>`
+    <div class="hb-row" data-tip="${escapeHtml(i.tip||'')}" tabindex="0">
+      <span class="hb-lbl" title="${escapeHtml(i.label)}">${escapeHtml(i.label)}</span>
+      <span class="hb-track"><span class="hb-bar ${i.hl?'hl':''}" style="width:${Math.max(3, i.value/max*100)}%"></span></span>
+      <span class="hb-val">${o.fmt?o.fmt(i.value):fmtN(i.value)}${i.sub?`<small>${escapeHtml(i.sub)}</small>`:''}</span>
+    </div>`).join('')}</div>`;
+}
+function kpiHtml(num, label, sub){ return `<div class="card stat-card kpi"><div class="stat-num">${num}</div><div class="stat-label">${label}</div>${sub?`<div class="kpi-sub">${sub}</div>`:''}</div>`; }
+function deltaHtml(cur, prev, unit){
+  if(!prev) return '';
+  const d = cur-prev, pct = Math.round(d/prev*100);
+  return `<span class="delta ${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${fmtN(Math.abs(d))}${unit?' '+unit:''} (${Math.abs(pct)}%) عن السنة السابقة</span>`;
+}
+function bookLink(x){ return x.b ? `<a class="link-like" onclick="navigate('book','${x.b.id}')">${escapeHtml(x.title)}</a>` : escapeHtml(x.title); }
+
+// جمل تحليلية مستخرجة من البيانات
+function insightsFor(s, prev){
+  const out = [];
+  if(!s.n) return out;
+  if(s.bestMonth && s.bestMonth.books>1) out.push(`أغزر أشهركِ <b>${AR_MONTHS[s.bestMonth.i]}</b>: ${fmtN(s.bestMonth.books)} كتب و${fmtN(s.bestMonth.pages)} صفحة.`);
+  if(s.timedN) out.push(`تنهين الكتاب عادةً في <b>${fmt1(s.medianDays)}</b> يوم (الوسيط)، و${fmtN(s.oneDay)} كتاب أنهيتِه في يوم واحد.`);
+  if(s.fastest) out.push(`أسرع قراءة: ${bookLink(s.fastest)} — ${fmtN(s.fastest.pages)} صفحة في ${fmtN(s.fastest.days)} يوم (${fmtN(s.fastest.pace)} صفحة/يوم).`);
+  if(s.slowest && s.slowest.days>14) out.push(`أطول رفقة: ${bookLink(s.slowest)} بقي معكِ ${fmtN(s.slowest.days)} يومًا.`);
+  if(s.favCat) out.push(`أعلى تقييم عندكِ لتصنيف <b>${escapeHtml(s.favCat.cat)}</b> (${fmt1(s.favCat.avgRating)} من 5 في ${fmtN(s.favCat.n)} كتب).`);
+  if(s.cats[0]) out.push(`<b>${escapeHtml(s.cats[0].cat)}</b> أكثر ما قرأتِ: ${Math.round(s.cats[0].n/s.n*100)}% من كتبكِ.`);
+  if(s.authors[0] && s.authors[0].n>1) out.push(`أكثر مؤلف رافقكِ: <b>${escapeHtml(s.authors[0].a)}</b> بـ${fmtN(s.authors[0].n)} كتب.`);
+  if(s.year && s.hasHistory && s.newAuthors) out.push(`تعرّفتِ على <b>${fmtN(s.newAuthors)}</b> مؤلفًا جديدًا لم تقرئي لهم من قبل.`);
+  if(s.longestGap && s.longestGap.days>7) out.push(`أطول فترة بلا إنهاء كتاب: ${fmtN(s.longestGap.days)} يومًا (بين ${arDate(s.longestGap.from.end)} و${arDate(s.longestGap.to.end)}).`);
+  if(s.bestWeek>2) out.push(`أقوى أسبوع: ${fmtN(s.bestWeek)} كتب في سبعة أيام بدءًا من ${arDate(s.bestWeekStart)}.`);
+  if(s.maxConcurrent>1) out.push(`وصلتِ إلى ${fmtN(s.maxConcurrent)} كتب تقرئينها في الوقت نفسه.`);
+  const dmax = Math.max(...s.byDow); if(dmax>2) out.push(`يوم <b>${AR_DAYS[s.byDow.indexOf(dmax)]}</b> أكثر يوم تنهين فيه كتبكِ.`);
+  if(s.mediums[0] && s.mediums.length>1) out.push(`${Math.round(s.mediums[0].n/s.n*100)}% من قراءتكِ كانت <b>${escapeHtml(s.mediums[0].m)}</b>.`);
+  if(prev && prev.n) out.push(`مقارنة بـ${+s.year-1}: ${s.n>=prev.n?'زادت':'قلّت'} كتبكِ ${fmtN(Math.abs(s.n-prev.n))} و${s.pages>=prev.pages?'زادت':'قلّت'} صفحاتكِ ${fmtN(Math.abs(s.pages-prev.pages))}.`);
+  if(s.projection) out.push(`بإيقاعكِ الحالي ستصلين إلى قرابة <b>${fmtN(s.projection)}</b> كتابًا بنهاية ${s.year}.`);
+  return out;
+}
+
+// ===== لوحة البيانات في لوحة التحكم =====
+let dashYear = null;
+function dashboardDataHtml(){
+  const years = yearsWithData();
+  if(!years.length) return `<div class="card" style="margin-top:14px"><h3>لوحة البيانات</h3><p class="muted">سجّلي قراءات منتهية لتظهر تحليلاتك هنا.</p></div>`;
+  const curY = String(new Date().getFullYear());
+  if(dashYear===null) dashYear = years.includes(curY) ? curY : years[years.length-1];
+  const year = dashYear==='all' ? null : dashYear;
+  const s = statsFor(year), prev = year && years.includes(String(+year-1)) ? statsFor(String(+year-1)) : null;
+  const lib = libraryStats();
+  const ins = insightsFor(s, prev);
+  const timeChart = year
+    ? vbarsHtml(s.months.map((m,i)=>({label:AR_MONTHS_SHORT[i], value:m.books, hl: s.bestMonth && i===s.bestMonth.i, tip:`${AR_MONTHS[i]}: ${fmtN(m.books)} كتاب · ${fmtN(m.pages)} صفحة`})), {aria:'الكتب لكل شهر'})
+    : vbarsHtml(years.map(y=>{ const st=statsFor(y); return {label:y, value:st.n, tip:`${y}: ${fmtN(st.n)} كتاب · ${fmtN(st.pages)} صفحة`}; }), {aria:'الكتب لكل سنة'});
+  const pagesChart = year
+    ? vbarsHtml(s.months.map((m,i)=>({label:AR_MONTHS_SHORT[i], value:m.pages, tip:`${AR_MONTHS[i]}: ${fmtN(m.pages)} صفحة`})), {fmt:v=>v>=1000? fmt1(v/1000)+'k' : fmtN(v), aria:'الصفحات لكل شهر'})
+    : vbarsHtml(years.map(y=>{ const st=statsFor(y); return {label:y, value:st.pages}; }), {fmt:v=>v>=1000? fmt1(v/1000)+'k' : fmtN(v)});
+  return `
+  <section class="data-dash">
+    <div class="dd-head">
+      <div><h2 style="margin:0">لوحة البيانات</h2><p class="muted" style="margin:2px 0 0;font-size:13px">كل ما يمكن قراءته من بياناتك — مرّري على أي عمود لتفاصيله.</p></div>
+      <select class="quick-select" onchange="dashYear=this.value; rerenderView()">
+        ${years.slice().reverse().map(y=>`<option value="${y}" ${dashYear===y?'selected':''}>${y}</option>`).join('')}
+        <option value="all" ${dashYear==='all'?'selected':''}>كل السنوات</option>
+      </select>
+    </div>
+    <div class="grid kpi-grid">
+      ${kpiHtml(fmtN(s.n), 'كتاب منتهٍ', prev? deltaHtml(s.n, prev.n) : (s.projection?`المتوقع: ${fmtN(s.projection)}`:''))}
+      ${kpiHtml(fmtN(s.pages), 'صفحة', prev? deltaHtml(s.pages, prev.pages) : '')}
+      ${kpiHtml(fmt1(s.pace), 'صفحة يوميًا', 'أثناء القراءة')}
+      ${kpiHtml(fmt1(s.medianDays), 'يوم لكل كتاب', `المتوسط ${fmt1(s.avgDays)}`)}
+      ${kpiHtml(s.ratedN? fmt1(s.avgRating):'—', 'متوسط التقييم', `${fmtN(s.ratedN)} كتاب مقيَّم`)}
+      ${kpiHtml(fmtN(s.distinctAuthors), 'مؤلف مختلف', year && s.hasHistory? `${fmtN(s.newAuthors)} جديد` : '')}
+      ${kpiHtml(fmtN(s.avgPages), 'متوسط طول الكتاب', 'صفحة')}
+      ${kpiHtml(year? fmtN(s.readingDays):fmtN(s.readingDays), 'يومًا فيها كتاب مفتوح', year? `${Math.round(s.readingDays/365*100)}% من السنة`:'')}
+    </div>
+    ${ins.length? `<div class="card insights"><h3>ماذا تقول بياناتك</h3><ul>${ins.map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}
+    <div class="grid cols-2 dd-charts">
+      <div class="card"><h3>${year?'الكتب شهرًا بشهر':'الكتب سنةً بسنة'}</h3>${timeChart}</div>
+      <div class="card"><h3>${year?'الصفحات شهرًا بشهر':'الصفحات سنةً بسنة'}</h3>${pagesChart}</div>
+      <div class="card"><h3>التصنيفات</h3>${hbarsHtml(s.cats.slice(0,8).map(c=>({label:c.cat, value:c.n, sub: c.ratedN? ` · ★${fmt1(c.avgRating)}`:'', tip:`${c.cat}: ${fmtN(c.n)} كتاب · ${fmtN(c.pages)} صفحة${c.ratedN?` · متوسط التقييم ${fmt1(c.avgRating)}`:''}`})))}</div>
+      <div class="card"><h3>أكثر المؤلفين</h3>${hbarsHtml(s.authors.slice(0,8).map(a=>({label:a.a, value:a.n, sub: a.avgRating? ` · ★${fmt1(a.avgRating)}`:'', tip:`${a.a}: ${fmtN(a.n)} كتاب`})))}</div>
+      <div class="card"><h3>توزيع تقييماتك</h3>${vbarsHtml(s.ratingDist.map((v,i)=>({label:'★'.repeat(i+1), value:v, tip:`${i+1} من 5: ${fmtN(v)} كتاب`})), {h:90})}</div>
+      <div class="card"><h3>كم يومًا يأخذ الكتاب</h3>${vbarsHtml(s.durBuckets, {h:90})}</div>
+      <div class="card"><h3>أطوال الكتب (صفحات)</h3>${vbarsHtml(s.lenBuckets, {h:90})}</div>
+      <div class="card"><h3>وسيلة القراءة</h3>${hbarsHtml(s.mediums.map(m=>({label:m.m, value:m.n, sub:` · ${Math.round(m.n/s.n*100)}%`})))}</div>
+      <div class="card"><h3>اليوم الذي تنهين فيه كتبك</h3>${vbarsHtml(s.byDow.map((v,i)=>({label:AR_DAYS[i].replace('ال',''), value:v})), {h:80})}</div>
+      <div class="card"><h3>أرقام قياسية</h3><ul class="records">
+        ${s.longest? `<li><span>أطول كتاب</span>${bookLink(s.longest)} · ${fmtN(s.longest.pages)} ص</li>`:''}
+        ${s.shortest? `<li><span>أقصر كتاب</span>${bookLink(s.shortest)} · ${fmtN(s.shortest.pages)} ص</li>`:''}
+        ${s.fastest? `<li><span>أسرع قراءة</span>${bookLink(s.fastest)} · ${fmtN(s.fastest.pace)} ص/يوم</li>`:''}
+        ${s.slowest? `<li><span>أطول مدة</span>${bookLink(s.slowest)} · ${fmtN(s.slowest.days)} يوم</li>`:''}
+        <li><span>أقوى أسبوع</span>${fmtN(s.bestWeek)} كتب</li>
+        <li><span>كتب متزامنة</span>حتى ${fmtN(s.maxConcurrent)}</li>
+        ${s.longestGap? `<li><span>أطول انقطاع</span>${fmtN(s.longestGap.days)} يوم</li>`:''}
+        <li><span>إعادة قراءة</span>${fmtN(s.rereads)}</li>
+      </ul></div>
+    </div>
+    <div class="card lib-health">
+      <h3>صحة مكتبتك</h3>
+      <div class="lh-grid">
+        <div><b>${fmtN(lib.ownedRead)}</b><span>من ${fmtN(lib.owned)} كتاب تملكينه قرأتِه (${lib.owned?Math.round(lib.ownedRead/lib.owned*100):0}%)</span></div>
+        <div><b>${fmtN(lib.unread)}</b><span>كتاب في مكتبتك ينتظر (${fmtN(lib.unreadPages)} صفحة)</span></div>
+        <div><b>${lib.monthsToClear==null? '—' : lib.monthsToClear<12? fmt1(lib.monthsToClear) : fmt1(lib.monthsToClear/12)}</b><span>${lib.monthsToClear!=null && lib.monthsToClear<12?'شهر':'سنة'} تكفي لقراءتها كلها بإيقاع آخر 12 شهرًا</span></div>
+        <div><b>${fmtN(lib.placed)}</b><span>كتاب له مكان في ${fmtN(lib.cabinets)} دولاب</span></div>
+        <div><b>${fmtN(lib.wishlist)}</b><span>كتاب في قائمة الشراء</span></div>
+        <div><b>${fmtN(lib.loansOut)}</b><span>إعارة لم ترجع بعد</span></div>
+      </div>
+      <div class="progress" style="margin-top:12px"><div style="width:${lib.owned?Math.round(lib.ownedRead/lib.owned*100):0}%"></div></div>
+    </div>
+  </section>`;
+}
+
+// ===== أهداف السنة: أنواع متعددة بتقدّم دقيق =====
+const GOAL_TYPES = {
+  books:    {label:'عدد الكتب',                 unit:'كتاب',  calc:s=>s.n},
+  pages:    {label:'عدد الصفحات',               unit:'صفحة',  calc:s=>s.pages},
+  owned:    {label:'من كتب مكتبتي غير المقروءة', unit:'كتاب',  calc:s=>s.fromOwned, hint:'كتب تملكينها ولم تقرئيها قبل هذه السنة'},
+  category: {label:'كتب من تصنيف معيّن',         unit:'كتاب',  needsCat:true, calc:(s,g)=>s.recs.filter(x=>x.cat===g.cat).length},
+  newAuthors:{label:'مؤلفون جدد عليّ',          unit:'مؤلف',  calc:s=>s.newAuthors},
+  authors:  {label:'مؤلفون مختلفون',             unit:'مؤلف',  calc:s=>s.distinctAuthors},
+  long:     {label:'كتب طويلة، 400 صفحة فأكثر', unit:'كتاب',  calc:s=>s.longBooks},
+  paper:    {label:'كتب ورقية',                  unit:'كتاب',  calc:s=>s.paper},
+  monthly:  {label:'أشهر لا تخلو من كتاب',       unit:'شهر',   max:12, calc:s=>s.activeMonths, byMonth:true},
+  quotes:   {label:'اقتباسات أحفظها',            unit:'اقتباس',calc:s=>s.quotes},
+  rating:   {label:'متوسط تقييم لا يقل عن',      unit:'من 5',  ratio:true, max:5, step:.1, calc:s=>s.avgRating},
+};
+function yearGoals(year){
+  DB.settings.goals = DB.settings.goals || {};
+  if(!DB.settings.goals[year]){
+    const old = DB.settings.readingGoals && DB.settings.readingGoals[year];
+    DB.settings.goals[year] = old ? [{id:uid(), type:'books', target:old}] : [];
+  }
+  return DB.settings.goals[year];
+}
+function goalProgress(g, s, year){
+  const T = GOAL_TYPES[g.type]; const value = T.calc(s, g) || 0;
+  const el = yearElapsed(year), started = el>0, ended = el>=1;
+  const pct = Math.min(1, value/(g.target||1));
+  if(T.ratio){
+    const ok = value>=g.target;
+    return {value, pct, status: !s.ratedN? 'wait' : ok? 'ahead':'behind', line: s.ratedN? `متوسطكِ الآن ${fmt1(value)} ${ok?'— فوق الهدف':'— أقل من الهدف بـ'+fmt1(g.target-value)}` : 'يُحسب مع أول كتاب مقيَّم'};
+  }
+  if(!started) return {value, pct:0, status:'wait', line:`يبدأ العدّ في 1 يناير ${year} — تحتاجين ${g.target/12>=10? fmtN(g.target/12) : fmt1(g.target/12)} ${T.unit} شهريًا`};
+  const expected = T.byMonth ? Math.ceil(el*12) : g.target*el;
+  const remaining = Math.max(0, g.target-value);
+  const monthsLeft = Math.max(1, 12 - Math.floor(el*12)), daysLeft = Math.max(1, Math.round((1-el)*365));
+  let status, line;
+  if(value>=g.target){ status='done'; line='تحقّق الهدف 🎉'; }
+  else if(ended){ status='behind'; line=`انتهت السنة عند ${fmtN(value)} من ${fmtN(g.target)}`; }
+  else {
+    const diff = value - expected;
+    status = diff >= 0 ? 'ahead' : (diff > -Math.max(1, g.target*.05) ? 'ontrack' : 'behind');
+    const need = remaining/monthsLeft;
+    line = `${status==='ahead'?'متقدمة':'المتوقع الآن'} ${status==='ahead'? 'بـ'+fmtN(Math.abs(diff))+' '+T.unit : fmtN(expected)} · تحتاجين ${need>=10? fmtN(need) : fmt1(need)} ${T.unit} شهريًا${g.type==='pages'?` (≈ ${fmtN(remaining/daysLeft)} يوميًا)`:''}`;
+  }
+  return {value, pct, status, line};
+}
+const GOAL_STATUS = {done:['تحقّق','good'], ahead:['متقدمة','good'], ontrack:['على المسار','ok'], behind:['متأخرة','warn'], wait:['لم يبدأ','muted']};
+function goalTitle(g){ const T=GOAL_TYPES[g.type]; return g.type==='category' ? `كتب «${escapeHtml(g.cat||'')}»: ${fmtN(g.target)} كتاب` : T.ratio ? `${T.label} ${fmt1(g.target)} من 5` : `${T.label}: ${fmtN(g.target)} ${T.unit}`; }
+// اقتراح أهداف من بيانات السنة السابقة
+function suggestGoals(year){
+  const p = statsFor(String(+year-1)), lib = libraryStats(), out = [];
+  const r5 = (v,m)=>Math.max(m||1, Math.round(v/5)*5);
+  if(p.n){
+    out.push({type:'books', target: r5(p.n*1.05)});
+    out.push({type:'pages', target: Math.max(1000, Math.round(p.pages*1.05/500)*500)});
+    out.push({type:'monthly', target: 12});
+    if(lib.unread) out.push({type:'owned', target: Math.min(lib.unread, r5(Math.max(p.fromOwned, p.n*.35), 5))});
+    out.push({type:'newAuthors', target: r5(Math.max(10, p.hasHistory ? p.newAuthors*1.1 : p.distinctAuthors*.4), 5)});
+    out.push({type:'long', target: Math.max(3, p.longBooks+2)});
+    const rich = p.cats.filter(c=>c.ratedN>=2).sort((a,b)=>b.avgRating-a.avgRating)[0];
+    if(rich) out.push({type:'category', cat: rich.cat, target: rich.n+3});
+    out.push({type:'quotes', target: Math.max(20, Math.round(p.quotes*1.2/5)*5)});
+  } else {
+    out.push({type:'books', target:24},{type:'monthly', target:12},{type:'newAuthors', target:10});
+  }
+  return out;
+}
+let goalAdding = false, goalNewType = 'books';
+function goalsCardHtml(){
+  const year = goalYear(), goals = yearGoals(year), s = statsFor(year);
+  const cats = [...new Set(DB.books.map(bookCategoryName))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const T = GOAL_TYPES[goalNewType] || GOAL_TYPES.books;
+  return `<div class="goals-head">
+      <div><h3 style="margin:0">أهداف ${year}</h3><p class="muted" style="margin:2px 0 0;font-size:12.5px">${yearElapsed(year)>0? `مضى ${Math.round(yearElapsed(year)*100)}% من السنة` : `تبدأ بعد ${fmtN(Math.ceil((Date.UTC(+year,0,1)-Date.now())/dayMs))} يومًا`}</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn sm" onclick="addSuggestedGoals()">${ICONS.review} اقترحي من بيانات ${+year-1}</button>
+        <button class="btn sm primary" onclick="goalAdding=!goalAdding; rerenderView()">${ICONS.plus} هدف</button>
+      </div>
+    </div>
+    ${goalAdding? `<div class="goal-add">
+      <select class="quick-select" onchange="goalNewType=this.value; rerenderView()">${Object.entries(GOAL_TYPES).map(([k,t])=>`<option value="${k}" ${k===goalNewType?'selected':''}>${t.label}</option>`).join('')}</select>
+      ${T.needsCat? `<select id="goal-cat" class="quick-select">${cats.map(c=>`<option>${escapeHtml(c)}</option>`).join('')}</select>`:''}
+      <input id="goal-target" type="number" inputmode="decimal" min="${T.ratio?1:1}" ${T.max?`max="${T.max}"`:''} step="${T.step||1}" placeholder="${T.ratio?'مثلًا ٤':'الرقم'}" style="width:100px" onkeydown="if(event.key==='Enter') addGoal()">
+      <span class="muted" style="font-size:12px">${T.unit}${T.hint?' · '+T.hint:''}</span>
+      <button class="btn sm primary" onclick="addGoal()">إضافة</button>
+    </div>`:''}
+    ${goals.length? `<div class="goals-list">${goals.map(g=>{ const p = goalProgress(g, s, year), st = GOAL_STATUS[p.status], Tt = GOAL_TYPES[g.type]; return `
+      <div class="goal-item">
+        <div class="gi-top">
+          <span class="gi-title">${goalTitle(g)}</span>
+          <span class="gi-status ${st[1]}">${st[0]}</span>
+        </div>
+        <div class="progress"><div style="width:${Math.round(p.pct*100)}%"></div>${!Tt.ratio && yearElapsed(year)>0 && yearElapsed(year)<1? `<i class="gi-mark" style="inset-inline-start:${Math.round((Tt.byMonth? Math.ceil(yearElapsed(year)*12)/g.target : yearElapsed(year))*100)}%" title="أين يُفترض أن تكوني الآن"></i>`:''}</div>
+        <div class="gi-foot"><span>${Tt.ratio? '' : `${fmtN(p.value)} من ${fmtN(g.target)} · `}${p.line}</span>
+          <span class="gi-actions"><input type="number" value="${g.target}" step="${Tt.step||1}" min="1" aria-label="تعديل الهدف" onchange="updateGoal('${g.id}', this.value)"><button class="btn sm ghost" onclick="removeGoal('${g.id}')" aria-label="حذف">${ICONS.trash}</button></span>
+        </div>
+      </div>`; }).join('')}</div>`
+    : `<p class="muted" style="margin:10px 0 0">لا أهداف بعد. أضيفي هدفًا، أو دعيني أقترح أهدافًا مبنية على قراءتك في ${+year-1}.</p>`}`;
+}
+function addGoal(){
+  const year = goalYear(), T = GOAL_TYPES[goalNewType];
+  let v = Number(document.getElementById('goal-target').value);
+  if(!v || v<=0){ toast('اكتبي رقم الهدف'); return; }
+  if(T.max) v = Math.min(v, T.max);
+  const g = {id:uid(), type:goalNewType, target:v};
+  if(T.needsCat) g.cat = document.getElementById('goal-cat').value;
+  yearGoals(year).push(g); goalAdding = false; saveDB(); rerenderView(); toast('أُضيف الهدف');
+}
+function addSuggestedGoals(){
+  const year = goalYear(), goals = yearGoals(year); let n = 0;
+  suggestGoals(year).forEach(sg=>{ if(!goals.some(g=>g.type===sg.type && (g.cat||'')===(sg.cat||''))){ goals.push({id:uid(), ...sg}); n++; } });
+  saveDB(); rerenderView(); toast(n? `أُضيف ${n} هدف — عدّلي الأرقام كما تحبين` : 'كل الأهداف المقترحة موجودة');
+}
+function updateGoal(id, v){ const g = yearGoals(goalYear()).find(x=>x.id===id); v = Number(v); if(!g || !v || v<=0) return; const T=GOAL_TYPES[g.type]; g.target = T.max? Math.min(v,T.max) : v; saveDB(); rerenderView(); }
+function removeGoal(id){ const year = goalYear(); DB.settings.goals[year] = yearGoals(year).filter(g=>g.id!==id); if(DB.settings.readingGoals) delete DB.settings.readingGoals[year]; saveDB(); rerenderView(); }
+
 function viewDashboard(){
   const totalOwned = DB.books.filter(b=>b.owned).length;
   const finished = DB.readings.filter(r=>r.endDate);
@@ -969,8 +1397,8 @@ function viewDashboard(){
   </div>
 
   ${presetBannerHtml()}
-  ${gYear!==curYear && curYearDone.length? yearHarvestHtml(curYear, curYearDone.length, curYearPages) : ''}
-  <div class="card" style="margin-bottom:18px" id="goal-card">${goalCardHtml(gYear, yearlyGoal, finishedThisYear)}</div>
+  ${gYear!==curYear && curYearDone.length? yearHarvestHtml(curYear) : ''}
+  <div class="card goals-card" style="margin-bottom:18px" id="goal-card">${goalsCardHtml()}</div>
 
   <div class="grid cols-4" style="margin-bottom:18px">
     <div class="card stat-card"><div class="stat-num">${totalRead}</div><div class="stat-label">كتاب مقروء</div></div>
@@ -990,17 +1418,6 @@ function viewDashboard(){
     ${renderCurrentlyReading()}
   </div>
 
-  <div class="grid cols-2">
-    <div class="card">
-      <h3>توزيع القراءة حسب التصنيف</h3>
-      ${catList.length? catList.map(([cat,c])=>barRow(cat,c,Math.max(...catList.map(x=>x[1])))).join('') : `<p style="color:var(--ink-faint);font-size:13px">لا توجد بيانات كافية بعد.</p>`}
-    </div>
-    <div class="card">
-      <h3>أكثر المؤلفين قراءة</h3>
-      ${topAuthors.length? topAuthors.map(([a,c])=>barRow(a,c,Math.max(...topAuthors.map(x=>x[1])))).join('') : `<p style="color:var(--ink-faint);font-size:13px">لا توجد بيانات كافية بعد.</p>`}
-    </div>
-  </div>
-
   <div class="grid cols-2" style="margin-top:14px">
     <div class="card" style="cursor:pointer" onclick="navigate('garden')">
       <div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">بستانكِ</h3><span class="link-like" style="font-size:12.5px">عرض البستان ←</span></div>
@@ -1012,27 +1429,20 @@ function viewDashboard(){
     </div>
   </div>
 
-  <div class="card" style="margin-top:14px">
-    <h3>معدل القراءة الشهري — ${curYear}</h3>
-    <div style="display:flex;align-items:flex-end;gap:6px;height:90px;margin-top:14px">
-      ${monthCount.map((c,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
-        <div style="width:100%;background:var(--primary);border-radius:5px 5px 0 0;height:${c? (c/Math.max(...monthCount,1))*70+6:2}px" title="${c} كتاب"></div>
-        <span style="font-size:10px;color:var(--ink-faint)">${['ي','ف','م','أ','م','ي','ي','أ','س','أ','ن','د'][i]}</span>
-      </div>`).join('')}
-    </div>
-  </div>
+  ${dashboardDataHtml()}
   `;
 }
 
 let goalEditing = false;
 // السنة التي نخطط لها: في ديسمبر السنة شبه منتهية، فالهدف للسنة القادمة
 function goalYear(){ const d = new Date(); return String(d.getFullYear() + (d.getMonth()===11 ? 1 : 0)); }
-function yearHarvestHtml(year, count, pages){
-  return `<div class="card year-harvest" style="margin-bottom:18px;cursor:pointer" onclick="reviewYear=${year}; navigate('review')">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      <div><h3 style="margin:0 0 4px">حصاد ${year}</h3><p class="muted" style="margin:0">قرأتِ ${count} كتابًا${pages?` بمجموع ${pages.toLocaleString('ar')} صفحة`:''} هذا العام 🌳</p></div>
-      <span class="btn sm">المراجعة السنوية ›</span>
-    </div></div>`;
+function yearHarvestHtml(year){
+  const s = statsFor(year);
+  return `<div class="card year-harvest" onclick="reviewYear=${year}; navigate('review')">
+    <div class="yh-text"><div class="eyebrow">حصاد ${year}</div><h3 style="margin:2px 0 0">سنتكِ في القراءة جاهزة</h3></div>
+    <div class="yh-nums"><div><b>${fmtN(s.n)}</b><span>كتاب</span></div><div><b>${fmtN(s.pages)}</b><span>صفحة</span></div><div><b>${fmtN(s.distinctAuthors)}</b><span>مؤلف</span></div><div><b>${s.ratedN?fmt1(s.avgRating):'—'}</b><span>متوسط التقييم</span></div></div>
+    <span class="btn sm primary">افتحي الحصاد ›</span>
+  </div>`;
 }
 function goalCardHtml(curYear, yearlyGoal, finishedThisYear){
   const nextYear = curYear !== String(new Date().getFullYear());
@@ -2397,41 +2807,67 @@ function changeCalendarYear(delta){ calendarYear += delta; rerenderView(); }
 // ============ المراجعة السنوية ============
 let reviewYear = new Date().getFullYear();
 function viewReview(){
-  const finished = DB.readings.filter(r=>r.endDate && r.endDate.slice(0,4)===String(reviewYear));
-  const finishedBooks = finished.map(r=>({r, b:getBook(r.bookId)})).filter(x=>x.b);
-
-  let bestBook = null;
-  finishedBooks.forEach(x=>{ if(!bestBook || (x.r.rating||0) > (bestBook.r.rating||0)) bestBook = x; });
-
-  const yearQuotes = DB.quotes.filter(q=>{ const b=getBook(q.bookId); return b && finishedBooks.some(x=>x.b.id===b.id); });
+  const year = String(reviewYear), s = statsFor(year), pv = statsFor(String(+year-1)), prev = pv.n? pv : null;
+  const finishedBooks = s.recs.filter(x=>x.b);
+  const yearQuotes = DB.quotes.filter(q=>finishedBooks.some(x=>x.b.id===q.bookId));
   const bestQuote = yearQuotes.find(q=>q.favorite) || yearQuotes[0];
-
-  const authorCount = {};
-  finishedBooks.forEach(x=>{ if(x.b.author) authorCount[x.b.author]=(authorCount[x.b.author]||0)+1; });
-  const bestAuthor = Object.entries(authorCount).sort((a,b)=>b[1]-a[1])[0];
-
-
-  const totalPages = finishedBooks.reduce((s,x)=>s+(Number(x.b.pages)||0),0);
-
-  return `
-  <div class="filters">
+  const nav = `<div class="filters">
     <button class="btn sm" onclick="changeReviewYear(-1)">‹ السنة السابقة</button>
-    <span class="badge" style="font-size:14px;padding:6px 14px">${reviewYear}</span>
+    <span class="badge" style="font-size:14px;padding:6px 14px">${year}</span>
     <button class="btn sm" onclick="changeReviewYear(1)">السنة التالية ›</button>
-  </div>
+  </div>`;
+  if(!s.n) return nav + `<div class="review-hero"><div class="eyebrow" style="color:rgba(255,255,255,.75)">حصاد السنة</div><h1>حصاد ${year}</h1><p>لم تُسجَّل قراءات مكتملة لهذا العام بعد.</p></div>`;
+  const ins = insightsFor(s, prev);
+  const hl = (title, body, sub) => `<div class="card hl-card"><div class="hl-t">${title}</div><div class="hl-b">${body}</div>${sub?`<div class="hl-s">${sub}</div>`:''}</div>`;
+  const chip = x => `<span class="chip-book" ${x.b?`onclick="navigate('book','${x.b.id}')"`:''}>${escapeHtml(x.title)}</span>`;
+  const row = (label, a, b, f, unit) => `<tr><td>${label}</td><td><b>${f(a)}</b></td><td>${prev? f(b) : '—'}</td><td>${prev && b? `<span class="delta ${a>=b?'up':'down'}">${a>=b?'▲':'▼'} ${Math.abs(Math.round((a-b)/b*100))}%</span>` : ''}</td></tr>`;
+  return nav + `
   <div class="review-hero">
-    <div class="eyebrow" style="color:rgba(255,255,255,.75)">مراجعة سنوية</div>
-    <h1>بستان عام ${reviewYear}</h1>
-    <p>${finishedBooks.length? `قرأتِ ${finishedBooks.length} كتابًا هذا العام، بمجموع ${totalPages.toLocaleString('ar')} صفحة${bestAuthor?('، وكان أكثر من رافقكِ هو '+bestAuthor[0]):''}.` : 'لم تُسجَّل قراءات مكتملة لهذا العام بعد.'}</p>
+    <div class="eyebrow" style="color:rgba(255,255,255,.75)">حصاد السنة</div>
+    <h1>حصاد ${year}</h1>
+    <div class="rh-nums">
+      <div><b>${fmtN(s.n)}</b><span>كتاب</span></div>
+      <div><b>${fmtN(s.pages)}</b><span>صفحة</span></div>
+      <div><b>${fmtN(s.readingDays)}</b><span>يوم مع كتاب</span></div>
+      <div><b>${fmtN(s.distinctAuthors)}</b><span>مؤلف</span></div>
+      <div><b>${fmtN(s.cats.length)}</b><span>تصنيف</span></div>
+      <div><b>${s.ratedN?fmt1(s.avgRating):'—'}</b><span>متوسط التقييم</span></div>
+    </div>
   </div>
-  ${finishedBooks.length===0? '' : `
-  <div class="grid cols-3">
-    <div class="card"><h3>أفضل كتاب</h3>${bestBook? `<p style="font-family:var(--font-display);font-size:20px">${escapeHtml(bestBook.b.title)}</p><p style="color:var(--ink-faint);font-size:13px">${escapeHtml(bestBook.b.author||'')}</p>${bestBook.r.rating?starsHtml(bestBook.r.rating,false):''}`:'<p style="color:var(--ink-faint);font-size:13px">لا يوجد تقييم مسجل بعد.</p>'}</div>
-    <div class="card"><h3>أكثر مؤلف أثّر فيّ</h3>${bestAuthor? `<p style="font-family:var(--font-display);font-size:20px">${escapeHtml(bestAuthor[0])}</p><p style="color:var(--ink-faint);font-size:13px">${bestAuthor[1]} كتاب</p>`:'<p style="color:var(--ink-faint);font-size:13px">—</p>'}</div>
-    <div class="card" style="cursor:pointer" onclick="navigate('garden')"><h3>نما في بستانكِ</h3><div class="garden-preview">${finishedBooks.slice(0,6).map(x=>`<div title="${escapeHtml(x.b.title)}">${bookTreeHtml(x.b)}</div>`).join('')}</div><p class="muted">${finishedBooks.length} شجرة هذا العام</p></div>
+  ${ins.length? `<div class="card insights"><h3>سنتكِ في سطور</h3><ul>${ins.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}
+  <div class="hl-grid">
+    ${hl('أول كتاب في السنة', s.first? bookLink(s.first):'—', s.first? arDate(s.first.end):'')}
+    ${hl('آخر كتاب', s.last? bookLink(s.last):'—', s.last? arDate(s.last.end):'')}
+    ${hl('أطول كتاب', s.longest? bookLink(s.longest):'—', s.longest? fmtN(s.longest.pages)+' صفحة':'')}
+    ${hl('أقصر كتاب', s.shortest? bookLink(s.shortest):'—', s.shortest? fmtN(s.shortest.pages)+' صفحة':'')}
+    ${hl('أسرع قراءة', s.fastest? bookLink(s.fastest):'—', s.fastest? `${fmtN(s.fastest.pace)} صفحة/يوم`:'')}
+    ${hl('أطول رفقة', s.slowest? bookLink(s.slowest):'—', s.slowest? fmtN(s.slowest.days)+' يومًا':'')}
+    ${hl('أغزر شهر', s.bestMonth? AR_MONTHS[s.bestMonth.i]:'—', s.bestMonth? `${fmtN(s.bestMonth.books)} كتب · ${fmtN(s.bestMonth.pages)} صفحة`:'')}
+    ${hl('أكثر مؤلف رافقكِ', s.authors[0]? escapeHtml(s.authors[0].a):'—', s.authors[0]? fmtN(s.authors[0].n)+' كتب':'')}
+    ${hl('التصنيف الأعلى تقييمًا', s.favCat? escapeHtml(s.favCat.cat):'—', s.favCat? `★ ${fmt1(s.favCat.avgRating)} في ${fmtN(s.favCat.n)} كتب`:'')}
+    ${hl('أقوى أسبوع', fmtN(s.bestWeek)+' كتب', s.bestWeekStart? 'من '+arDate(s.bestWeekStart):'')}
+    ${hl('إيقاعكِ', fmt1(s.pace)+' صفحة/يوم', `الكتاب يأخذ ${fmt1(s.medianDays)} يوم عادةً`)}
+    ${hl('اقتباسات حفظتِها', fmtN(s.quotes), yearQuotes.length? `${fmtN(yearQuotes.length)} من كتب هذه السنة`:'')}
   </div>
-  ${bestQuote? `<div style="margin-top:14px"><h3 style="margin-bottom:10px">أفضل اقتباس</h3>${quoteCardHtml(bestQuote)}</div>`:''}
-  `}
+  ${s.topRated.length? `<div class="card" style="margin-top:14px"><h3>كتب الخمس نجوم (${fmtN(s.topRated.length)})</h3><div class="chips-wrap">${s.topRated.map(chip).join('')}</div></div>`:''}
+  ${s.hasHistory && s.newAuthorList.length? `<div class="card" style="margin-top:14px"><h3>مؤلفون تعرّفتِ عليهم هذه السنة (${fmtN(s.newAuthors)})</h3><div class="chips-wrap">${s.newAuthorList.map(a=>`<span class="chip-book plain">${escapeHtml(a.a)}${a.n>1?` · ${fmtN(a.n)}`:''}</span>`).join('')}</div></div>`:''}
+  <div class="grid cols-2 dd-charts" style="margin-top:14px">
+    <div class="card"><h3>الكتب شهرًا بشهر</h3>${vbarsHtml(s.months.map((m,i)=>({label:AR_MONTHS_SHORT[i], value:m.books, hl:s.bestMonth&&i===s.bestMonth.i, tip:`${AR_MONTHS[i]}: ${fmtN(m.books)} كتاب · ${fmtN(m.pages)} صفحة`})))}</div>
+    <div class="card"><h3>التصنيفات</h3>${hbarsHtml(s.cats.slice(0,8).map(c=>({label:c.cat, value:c.n, sub:c.ratedN?` · ★${fmt1(c.avgRating)}`:''})))}</div>
+    <div class="card"><h3>توزيع التقييمات</h3>${vbarsHtml(s.ratingDist.map((v,i)=>({label:'★'.repeat(i+1), value:v})), {h:90})}</div>
+    <div class="card"><h3>وسيلة القراءة</h3>${hbarsHtml(s.mediums.map(m=>({label:m.m, value:m.n, sub:` · ${Math.round(m.n/s.n*100)}%`})))}</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>مقارنة بـ${+year-1}</h3>
+    <table class="table cmp-table"><thead><tr><th></th><th>${year}</th><th>${+year-1}</th><th>التغيّر</th></tr></thead><tbody>
+      ${row('الكتب', s.n, pv.n, fmtN)}${row('الصفحات', s.pages, pv.pages, fmtN)}${row('متوسط التقييم', s.avgRating, pv.avgRating, fmt1)}
+      ${row('صفحة يوميًا', s.pace, pv.pace, fmt1)}${row('مؤلفون مختلفون', s.distinctAuthors, pv.distinctAuthors, fmtN)}${row('متوسط طول الكتاب', s.avgPages, pv.avgPages, fmtN)}
+    </tbody></table>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>شريط السنة</h3>
+    ${s.months.map((m,i)=> m.books? `<div class="ym-row"><span class="ym-m">${AR_MONTHS[i]}</span><div class="chips-wrap">${m.list.slice().sort((a,b)=>a.end.localeCompare(b.end)).map(chip).join('')}</div></div>` : '').join('')}
+  </div>
+  ${bestQuote? `<div style="margin-top:14px"><h3 style="margin-bottom:10px">اقتباس من سنتكِ</h3>${quoteCardHtml(bestQuote)}</div>`:''}
+  <div class="card" style="margin-top:14px;cursor:pointer" onclick="navigate('garden')"><h3>نما في بستانكِ</h3><div class="garden-preview">${finishedBooks.slice(0,10).map(x=>`<div title="${escapeHtml(x.b.title)}">${bookTreeHtml(x.b)}</div>`).join('')}</div><p class="muted">${fmtN(finishedBooks.length)} شجرة هذه السنة</p></div>
   `;
 }
 function changeReviewYear(delta){ reviewYear += delta; rerenderView(); }
