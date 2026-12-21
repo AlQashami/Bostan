@@ -1,14 +1,36 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // بيانات كل مستخدم (قراءاته وتقييماته ومراجعاته) — لصاحبها فقط
-    match /bustan_users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function isAdmin(){
+      return request.auth != null && exists(/databases/$(database)/documents/bustan_admins/$(request.auth.uid));
     }
-    // المكتبة العامة: بيانات الكتب فقط، يقرؤها كل مسجّل، ويضيف إليها ولا يعدّل أو يحذف
+    function isApproved(){
+      return isAdmin() || (request.auth != null && get(/databases/$(database)/documents/bustan_members/$(request.auth.uid)).data.status == 'approved');
+    }
+    // بيانات كل مستخدم (قراءاته وتقييماته ومراجعاته) — لصاحبها فقط، وبعد موافقة المشرفة
+    match /bustan_users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId && isApproved();
+    }
+    // المشرفات: تُضاف من لوحة Firebase فقط
+    match /bustan_admins/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+    }
+    // طلبات الانضمام: صاحب الحساب يسجّل طلبه، والمشرفة تقبل أو ترفض
+    match /bustan_members/{userId} {
+      allow get: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['email','createdAt','status'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt']);
+      allow delete: if isAdmin();
+    }
+    // المكتبة العامة: بيانات الكتب فقط، يقرؤها ويضيف إليها كل حساب مقبول، ولا تعديل ولا حذف
     match /bustan_catalog/{bookId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null
+      allow read: if isApproved();
+      allow create: if isApproved()
         && request.resource.data.keys().hasOnly(['title','author','category','pages','type','createdAt'])
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0

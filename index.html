@@ -299,6 +299,18 @@ input,select,textarea{font-family:inherit;font-size:14px;}
 .gtree.sel{filter:brightness(1.12);}
 .gsel-card{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2);animation:modal-in .2s ease-out;flex-wrap:wrap;}
 .gsel-tree{width:56px;flex:none;}
+/* ===== شارات القائمة، البيانات الناقصة ===== */
+.nav-badge{margin-inline-start:auto;font-style:normal;font-size:11.5px;font-weight:700;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--soil);color:#fff;display:inline-flex;align-items:center;justify-content:center;}
+.nav-badge.soft{background:var(--surface-2);color:var(--ink-faint);border:1px solid var(--border);font-weight:500;}
+.nav-item.active .nav-badge.soft{background:rgba(255,255,255,.18);color:#fff;border-color:transparent;}
+.miss-row{align-items:flex-start;}
+.miss-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}
+.miss-inputs{display:flex;gap:8px;flex-wrap:wrap;}
+.miss-inputs input{flex:1 1 140px;min-width:0;padding:7px 10px;font-size:14px;}
+.miss-inputs input[type=number]{flex:0 1 110px;}
+.miss-sugg{align-self:flex-start;font-size:12.5px;}
+.miss-done{opacity:.6;}
+.miss-ok{color:var(--primary);font-size:13px;font-weight:600;}
 /* ===== المكتبة العامة ===== */
 .catalog-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
 .catalog-cats{margin:0 0 14px;}
@@ -643,6 +655,7 @@ let currentParam = null;
 let searchOpen = false;
 
 const ICONS = {
+  shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>`,
   globe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>`,
   garden: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21V10"/><path d="M12 10c0-4 -3-7-7-7 0 4 3 7 7 7Z"/><path d="M12 10c0-4 3-7 7-7 0 4 -3 7-7 7Z"/><circle cx="12" cy="20.5" r="1.2" fill="currentColor" stroke="none"/></svg>`,
   dashboard: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>`,
@@ -681,6 +694,7 @@ const NAV = [
     {id:'catalog', label:'المكتبة العامة', icon:'globe'},
     {id:'wishlist', label:'كتب أوّد شراءها', icon:'wishlist'},
     {id:'reread', label:'كتب أرغب في إعادتها', icon:'review'},
+    {id:'missing', label:'بيانات ناقصة', icon:'edit'},
   ]},
   {group:'القراءة', items:[
     {id:'log', label:'سجل القراءة', icon:'log'},
@@ -841,9 +855,14 @@ function renderSidebar(){
     html += `<div class="nav-group-label">${group.group}</div>`;
     group.items.forEach(it=>{
       const active = ((NAV_PARENT[currentView]||currentView)===it.id) ? 'active' : '';
-      html += `<a class="nav-item ${active}" onclick="navigate('${it.id}')">${ICONS[it.icon]}<span>${it.label}</span></a>`;
+      const badge = it.id==='missing' ? missingBooks().length : 0;
+      html += `<a class="nav-item ${active}" onclick="navigate('${it.id}')">${ICONS[it.icon]}<span>${it.label}</span>${badge?`<em class="nav-badge soft">${badge}</em>`:''}</a>`;
     });
   });
+  if(isAdmin){
+    const n = pendingCount();
+    html += `<div class="nav-group-label">الإشراف</div><a class="nav-item ${currentView==='admin'?'active':''}" onclick="navigate('admin')">${ICONS.shield}<span>الحسابات</span><em class="nav-badge" id="admin-badge" style="${n?'':'display:none'}">${n}</em></a>`;
+  }
   html += `</nav>
     <div class="sidebar-footer">
       <button class="footer-btn" onclick="toggleDark()">${DB.settings.dark?ICONS.sun:ICONS.moon}<span>${DB.settings.dark?'الوضع الفاتح':'الوضع الليلي'}</span></button>
@@ -1195,6 +1214,166 @@ function fillBookFromCatalog(cid){
   document.getElementById('bf-suggest').innerHTML = '';
 }
 
+// ============ كتب بياناتها ناقصة (اختياري، متى ما فضيتِ) ============
+let missingFilter = 'all';
+const MISSING_FIELDS = {author:'المؤلف', category:'التصنيف', pages:'الصفحات'};
+function bookMissing(b){ return Object.keys(MISSING_FIELDS).filter(k=> k==='pages' ? !(+b.pages>0) : !String(b[k]||'').trim()); }
+function missingBooks(){
+  const skip = new Set(DB.settings.skipMissing||[]);
+  return DB.books.filter(b=>!skip.has(b.id) && bookMissing(b).length);
+}
+function missingSuggestion(b){
+  if(!CATALOG) return null;
+  const c = findInList(CATALOG, b.title, b.author);
+  if(!c) return null;
+  const miss = bookMissing(b), fill = {};
+  miss.forEach(k=>{ if(k==='pages' ? +c.pages>0 : (c[k]||'').trim()) fill[k] = c[k]; });
+  return Object.keys(fill).length ? fill : null;
+}
+function viewMissing(){
+  const all = missingBooks();
+  const cnt = k => all.filter(b=>bookMissing(b).includes(k)).length;
+  const list = missingFilter==='all' ? all : all.filter(b=>bookMissing(b).includes(missingFilter));
+  const cats = [...new Set(DB.books.map(b=>b.category).filter(Boolean))].sort();
+  const withSugg = all.filter(b=>missingSuggestion(b)).length;
+  return `
+  <div class="page-head">
+    <div class="eyebrow">تنظيف المكتبة</div>
+    <h1>بيانات ناقصة</h1>
+    <p>كتب ينقصها المؤلف أو التصنيف أو عدد الصفحات. كمّليها متى ما فضيتِ، وكل تعديل ينحفظ أول ما تكتبينه.</p>
+  </div>
+  ${all.length===0 ? `<div class="card empty"><h3>كل كتبك بياناتها كاملة 🌿</h3></div>` : `
+  <div class="chip-row" style="margin-bottom:14px">
+    <button class="chip ${missingFilter==='all'?'on':''}" onclick="missingFilter='all'; rerenderView()">الكل <span class="muted">${all.length}</span></button>
+    ${Object.entries(MISSING_FIELDS).map(([k,l])=>cnt(k)?`<button class="chip ${missingFilter===k?'on':''}" onclick="missingFilter='${k}'; rerenderView()">بلا ${l} <span class="muted">${cnt(k)}</span></button>`:'').join('')}
+    ${withSugg? `<button class="btn sm primary" style="margin-inline-start:auto" onclick="fillAllMissing()">كمّلي ${withSugg} من المكتبة العامة</button>`:''}
+  </div>
+  <datalist id="miss-cats">${cats.map(c=>`<option value="${escapeHtml(c)}">`).join('')}</datalist>
+  <div class="card">${list.map((b,i)=>missingRowHtml(b,i)).join('')}</div>`}
+  ${(DB.settings.skipMissing||[]).length? `<button class="btn sm ghost" style="margin-top:10px" onclick="DB.settings.skipMissing=[]; saveDB(); rerenderView()">إظهار الكتب المتجاهلة (${DB.settings.skipMissing.length})</button>`:''}`;
+}
+function missingRowHtml(b, i){
+  const miss = bookMissing(b), sug = missingSuggestion(b);
+  const inp = k => k==='pages'
+    ? `<input type="number" min="1" placeholder="الصفحات" value="${escapeHtml(b.pages||'')}" onchange="setMissingField('${b.id}','pages',this.value)">`
+    : `<input placeholder="${MISSING_FIELDS[k]}" ${k==='category'?'list="miss-cats"':''} value="${escapeHtml(b[k]||'')}" onchange="setMissingField('${b.id}','${k}',this.value)">`;
+  return `<div class="list-item miss-row" id="miss-${b.id}">${numTag(i)}
+    <div class="miss-main">
+      <div class="li-title link-like" onclick="navigate('book','${b.id}')">${escapeHtml(b.title)}</div>
+      <div class="li-sub">${[b.author,b.category,+b.pages?b.pages+' صفحة':''].filter(Boolean).map(escapeHtml).join(' · ') || 'لا بيانات'}</div>
+      <div class="miss-inputs">${Object.keys(MISSING_FIELDS).map(k=>miss.includes(k)?inp(k):'').join('')}</div>
+      ${sug? `<button class="btn sm miss-sugg" onclick="applyMissingSuggestion('${b.id}')">من المكتبة العامة: ${Object.entries(sug).map(([k,v])=>escapeHtml(k==='pages'?v+' صفحة':v)).join(' · ')}</button>`:''}
+    </div>
+    <button class="btn sm ghost" title="تجاهلي هذا الكتاب" onclick="skipMissing('${b.id}')">تجاهل</button>
+  </div>`;
+}
+function setMissingField(id, k, v){
+  const b = getBook(id); if(!b) return;
+  b[k] = k==='pages' ? String(+v||'') : v.trim();
+  saveDB();
+  if(!bookMissing(b).length){ const el=document.getElementById('miss-'+id); if(el){ el.classList.add('miss-done'); el.querySelector('.miss-inputs').innerHTML='<span class="miss-ok">✓ اكتملت بياناته</span>'; } }
+}
+function applyMissingSuggestion(id){
+  const b = getBook(id), s = b && missingSuggestion(b); if(!s) return;
+  Object.entries(s).forEach(([k,v])=>b[k] = k==='pages'? String(v) : v);
+  saveDB(); rerenderView(); toast('كمّلتها من المكتبة العامة');
+}
+function fillAllMissing(){
+  let n=0; missingBooks().forEach(b=>{ const s=missingSuggestion(b); if(s){ Object.entries(s).forEach(([k,v])=>b[k]= k==='pages'?String(v):v); n++; } });
+  saveDB(); rerenderView(); toast(`كمّلتُ ${n} كتاب من المكتبة العامة`);
+}
+function skipMissing(id){
+  DB.settings.skipMissing = [...new Set([...(DB.settings.skipMissing||[]), id])];
+  saveDB(); rerenderView();
+}
+
+// ============ العضويات والإشراف: الحسابات تحتاج موافقة المشرفة ============
+let isAdmin = false, MEMBERS = null, adminTab = 'pending';
+// يرجع 'ok' أو 'pending' أو 'rejected'
+async function checkMembership(user){
+  if(!FIREBASE_ENABLED){ isAdmin = true; return 'ok'; }
+  try{
+    const a = await fbDb.collection('bustan_admins').doc(user.uid).get();
+    if(a.exists){ isAdmin = true; return 'ok'; }
+  }catch(e){ return 'ok'; } // القواعد القديمة لا تعرف الإشراف: نكمل كالمعتاد
+  isAdmin = false;
+  try{
+    const ref = fbDb.collection('bustan_members').doc(user.uid);
+    const d = await ref.get();
+    if(!d.exists){ await ref.set({email: user.email||'', createdAt: Date.now(), status:'pending'}); return 'pending'; }
+    const st = d.data().status;
+    return st==='approved' ? 'ok' : (st==='rejected' ? 'rejected' : 'pending');
+  }catch(e){ console.warn('تعذر التحقق من العضوية', e); return 'ok'; }
+}
+function renderPendingScreen(status){
+  document.getElementById('app').innerHTML = `
+  <div class="login-screen">
+    <div class="login-card">
+      <div class="brand-mark">${ICONS.garden}</div>
+      <h1>بستان</h1>
+      ${status==='rejected'
+        ? `<p class="sub">لم تتم الموافقة على هذا الحساب.</p>`
+        : `<p class="sub">وصلنا طلب انضمامك 🌱<br>حسابك بانتظار موافقة المشرفة، وأول ما تتم الموافقة تقدرين تدخلين بستانك.</p>`}
+      <div class="muted" style="font-size:13px;margin:8px 0 14px">${escapeHtml(currentUser?.email||'')}</div>
+      ${status==='rejected'?'':`<button class="btn primary" style="width:100%;justify-content:center;padding:11px" onclick="recheckMembership()">تحقّقي مرة أخرى</button>`}
+      <div class="login-toggle" onclick="fbAuth.signOut()">تسجيل الخروج</div>
+    </div>
+  </div>`;
+}
+async function recheckMembership(){
+  const st = await checkMembership(currentUser);
+  if(st==='ok') startApp(); else { renderPendingScreen(st); toast('ما زال الحساب بانتظار الموافقة'); }
+}
+async function loadMembers(){
+  try{
+    if(!FIREBASE_ENABLED){ MEMBERS = JSON.parse(localStorage.getItem('bustan-members-local')||'[]'); }
+    else{ const s = await fbDb.collection('bustan_members').get(); MEMBERS = s.docs.map(d=>Object.assign({uid:d.id}, d.data())); }
+  }catch(e){ console.warn('تعذر تحميل الأعضاء', e); MEMBERS = MEMBERS || []; toast('تعذّر تحميل الحسابات'); }
+  if(currentView==='admin') rerenderView();
+  refreshAdminBadge();
+}
+function pendingCount(){ return (MEMBERS||[]).filter(m=>m.status==='pending').length; }
+function refreshAdminBadge(){ const el = document.getElementById('admin-badge'); if(el){ const n=pendingCount(); el.textContent = n; el.style.display = n? '' : 'none'; } }
+async function setMemberStatus(uidv, status){
+  const m = (MEMBERS||[]).find(x=>x.uid===uidv); if(!m) return;
+  if(status==='rejected' && !confirm(`رفض حساب ${m.email}؟ لن يقدر يدخل بستان.`)) return;
+  try{
+    if(FIREBASE_ENABLED) await fbDb.collection('bustan_members').doc(uidv).update({status, reviewedAt: Date.now()});
+    else{ m.status = status; localStorage.setItem('bustan-members-local', JSON.stringify(MEMBERS)); }
+    m.status = status; m.reviewedAt = Date.now();
+    toast(status==='approved' ? 'قُبل الحساب ✓' : status==='rejected' ? 'رُفض الحساب' : 'أُعيد للانتظار');
+  }catch(e){ console.error(e); toast('تعذّر تحديث الحساب'); }
+  rerenderView(); refreshAdminBadge();
+}
+function viewAdmin(){
+  if(!isAdmin) return `<div class="empty"><h3>هذه الصفحة للمشرفة فقط</h3></div>`;
+  if(!MEMBERS){ loadMembers(); return `<div class="page-head"><h1>الإشراف</h1></div><p class="muted">يحمّل الحسابات…</p>`; }
+  const tabs = {pending:'بانتظار الموافقة', approved:'مقبولة', rejected:'مرفوضة'};
+  const list = MEMBERS.filter(m=>(m.status||'pending')===adminTab).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const d = t => t ? new Date(t).toLocaleDateString('ar-SA-u-nu-latn',{year:'numeric',month:'long',day:'numeric'}) : '—';
+  return `
+  <div class="page-head">
+    <div class="eyebrow">للمشرفة</div>
+    <h1>الإشراف على الحسابات</h1>
+    <p>كل حساب جديد ينتظر موافقتك قبل ما يدخل بستان. الحسابات القديمة تظهر هنا أول ما يفتح أصحابها الموقع.</p>
+  </div>
+  <div class="filters">
+    <div class="chip-row" style="flex:1">${Object.entries(tabs).map(([k,l])=>`<button class="chip ${adminTab===k?'on':''}" onclick="adminTab='${k}'; rerenderView()">${l} <span class="muted">${MEMBERS.filter(m=>(m.status||'pending')===k).length}</span></button>`).join('')}</div>
+    <button class="btn" onclick="MEMBERS=null; loadMembers()">تحديث</button>
+  </div>
+  <div class="card">${list.length===0 ? `<p class="muted">${adminTab==='pending'?'لا طلبات جديدة.':'لا حسابات هنا.'}</p>` : list.map((m,i)=>`
+    <div class="list-item">${numTag(i)}
+      <div style="flex:1;min-width:0">
+        <div class="li-title" style="direction:ltr;text-align:right">${escapeHtml(m.email||m.uid)}</div>
+        <div class="li-sub">سجّل في ${d(m.createdAt)}${m.reviewedAt?` · رُوجع في ${d(m.reviewedAt)}`:''}</div>
+      </div>
+      <div class="chip-row">
+        ${m.status!=='approved'?`<button class="btn sm primary" onclick="setMemberStatus('${m.uid}','approved')">قبول</button>`:''}
+        ${m.status!=='rejected'?`<button class="btn sm ${m.status==='approved'?'ghost':''}" onclick="setMemberStatus('${m.uid}','rejected')">${m.status==='approved'?'إلغاء القبول':'رفض'}</button>`:''}
+      </div>
+    </div>`).join('')}</div>`;
+}
+
 // ============ توزيع العروض ============
 function renderView(){
   switch(currentView){
@@ -1205,6 +1384,8 @@ function renderView(){
     case 'loans': return viewLoans();
     case 'wishlist': return viewWishlist();
     case 'catalog': return viewCatalog();
+    case 'missing': return viewMissing();
+    case 'admin': return viewAdmin();
     case 'reread': return viewRereadList();
     case 'book': return viewBook(currentParam);
     case 'shelves': return viewShelves();
@@ -4240,23 +4421,27 @@ async function init(){
     fbAuth.onAuthStateChanged(async function(user){
       if(user){
         currentUser = user;
-        await loadDB();
-        runReadingImports();
-        loadCatalog();
-        document.documentElement.setAttribute('data-theme', DB.settings.dark?'dark':'light');
-        render();
+        const st = await checkMembership(user);
+        if(st!=='ok'){ renderPendingScreen(st); return; }
+        await startApp();
       }else{
+        isAdmin = false; MEMBERS = null;
         currentUser = null;
         renderLoginScreen();
       }
     });
   }else{
-    await loadDB();
-    runReadingImports();
-    loadCatalog();
-    document.documentElement.setAttribute('data-theme', DB.settings.dark?'dark':'light');
-    render();
+    await checkMembership({});
+    await startApp();
   }
+}
+async function startApp(){
+  await loadDB();
+  runReadingImports();
+  loadCatalog();
+  document.documentElement.setAttribute('data-theme', DB.settings.dark?'dark':'light');
+  render();
+  if(isAdmin) loadMembers();
 }
 init();
 
