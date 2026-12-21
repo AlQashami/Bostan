@@ -299,6 +299,16 @@ input,select,textarea{font-family:inherit;font-size:14px;}
 .gtree.sel{filter:brightness(1.12);}
 .gsel-card{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2);animation:modal-in .2s ease-out;flex-wrap:wrap;}
 .gsel-tree{width:56px;flex:none;}
+/* ===== مشاركة الكتاب ===== */
+.share-wrap{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:18px;align-items:start;}
+.share-preview{background:var(--surface-2);border-radius:12px;padding:10px;display:flex;justify-content:center;}
+.share-preview canvas{width:100%;max-height:62vh;object-fit:contain;border-radius:8px;box-shadow:var(--shadow);}
+.share-opts{display:flex;flex-direction:column;gap:10px;}
+.share-check{display:flex;align-items:center;gap:8px;font-size:14px;}
+.share-actions{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
+.share-actions .btn{justify-content:center;}
+.modal:has(.share-wrap){max-width:780px;}
+@media(max-width:760px){ .share-wrap{grid-template-columns:1fr;} .share-preview canvas{max-height:48vh;} }
 /* ===== لوحة البيانات ===== */
 .data-dash{margin-top:22px;}
 .dd-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
@@ -2189,6 +2199,172 @@ function deleteReading(id){
 }
 
 // ============ صفحة الكتاب ============
+// ============ مشاركة الكتاب كصورة (بخط ثمانية) ============
+let shareState = null;
+function bookReviewText(b){
+  if((b.review||'').trim()) return b.review.trim();
+  const r = bookReadings(b.id).filter(x=>(x.notes||'').trim()).sort((a,c)=>(c.endDate||'').localeCompare(a.endDate||''))[0];
+  return r ? r.notes.trim() : '';
+}
+function bookShareQuote(b){
+  const qs = DB.quotes.filter(q=>q.bookId===b.id && (q.text||'').trim());
+  return (qs.find(q=>q.favorite) || qs.sort((a,c)=>(a.text.length)-(c.text.length))[0] || null);
+}
+function openShareBook(id){
+  const b = getBook(id); if(!b) return;
+  const review = bookReviewText(b), q = bookShareQuote(b);
+  shareState = {id, format:'post', review: !!review, golden: !review && !!(b.goldenIdea||'').trim(), quote: !review && !b.goldenIdea && !!q, dark:false};
+  openModal(`
+    <div class="modal-head"><h2>مشاركة الكتاب</h2><button class="modal-close" onclick="closeModal()">×</button></div>
+    <div class="share-wrap">
+      <div class="share-preview"><canvas id="share-canvas"></canvas></div>
+      <div class="share-opts">
+        <div class="chip-row" id="share-format">
+          <button class="chip on" data-v="post" onclick="setShareOpt('format','post')">منشور مربع</button>
+          <button class="chip" data-v="story" onclick="setShareOpt('format','story')">ستوري</button>
+        </div>
+        <label class="share-check"><input type="checkbox" ${shareState.review?'checked':''} ${review?'':'disabled'} onchange="setShareOpt('review',this.checked)"> مراجعتي ${review?'':'<span class="muted">(اكتبيها في صفحة الكتاب)</span>'}</label>
+        <label class="share-check"><input type="checkbox" ${shareState.golden?'checked':''} ${(b.goldenIdea||'').trim()?'':'disabled'} onchange="setShareOpt('golden',this.checked)"> الفكرة الذهبية</label>
+        <label class="share-check"><input type="checkbox" ${shareState.quote?'checked':''} ${q?'':'disabled'} onchange="setShareOpt('quote',this.checked)"> اقتباس من الكتاب</label>
+        <label class="share-check"><input type="checkbox" onchange="setShareOpt('dark',this.checked)"> خلفية داكنة</label>
+        <div class="share-actions">
+          <button class="btn primary" onclick="shareBookImage()">${ICONS.review} مشاركة</button>
+          <button class="btn" onclick="downloadShareImage()">${ICONS.download} تنزيل الصورة</button>
+        </div>
+      </div>
+    </div>`);
+  renderShareCanvas();
+}
+function setShareOpt(k, v){
+  shareState[k] = v;
+  if(k==='format') document.querySelectorAll('#share-format .chip').forEach(el=>el.classList.toggle('on', el.dataset.v===v));
+  renderShareCanvas();
+}
+function svgToImage(svg){
+  return new Promise(res=>{
+    const img = new Image();
+    img.onload = ()=>res(img); img.onerror = ()=>res(null);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg width="560" height="712" '));
+  });
+}
+// تقسيم نص عربي على أسطر بعرض محدد
+function wrapLines(ctx, text, maxW, maxLines){
+  const out = [];
+  String(text).split(/\n+/).forEach(par=>{
+    let line = '';
+    par.split(/\s+/).filter(Boolean).forEach(w=>{
+      const test = line ? line+' '+w : w;
+      if(ctx.measureText(test).width > maxW && line){ out.push(line); line = w; } else line = test;
+    });
+    if(line) out.push(line);
+  });
+  if(maxLines && out.length > maxLines){ const cut = out.slice(0, maxLines); cut[maxLines-1] = cut[maxLines-1].replace(/\s*\S+$/, '') + ' …'; return cut; }
+  return out;
+}
+function starPath(ctx, cx, cy, r){
+  ctx.beginPath();
+  for(let i=0;i<10;i++){ const a = -Math.PI/2 + i*Math.PI/5, rr = i%2? r*.45 : r; ctx.lineTo(cx+Math.cos(a)*rr, cy+Math.sin(a)*rr); }
+  ctx.closePath();
+}
+let shareRenderToken = 0;
+async function renderShareCanvas(){
+  const st = shareState, b = getBook(st.id), cv = document.getElementById('share-canvas'); if(!b || !cv) return;
+  const token = ++shareRenderToken;
+  const W = 1080, H = st.format==='story' ? 1920 : 1350;
+  const SANS = '"Thmanyah Sans", sans-serif', SERIF = '"Thmanyah Serif Display", "Thmanyah Sans", serif';
+  await Promise.all([`700 60px ${SERIF}`, `500 30px ${SANS}`, `400 30px ${SANS}`, `700 30px ${SANS}`].map(f=>document.fonts.load(f).catch(()=>{})));
+  const treeImg = await svgToImage(bookTreeHtml(b));
+  if(token !== shareRenderToken) return;
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const C = st.dark ? {bg:'#141A11', card:'#1C2316', ink:'#EFEBDC', soft:'#B8C0A8', faint:'#7F8A72', accent:'#9FC17F', gold:'#E2BE5C', line:'#2E3823'}
+                    : {bg:'#F3EEDF', card:'#FFFDF7', ink:'#23301E', soft:'#556149', faint:'#8D9782', accent:'#4B6B3A', gold:'#C79A2A', line:'#E3D9C2'};
+  ctx.fillStyle = C.bg; ctx.fillRect(0,0,W,H);
+  // إطار البطاقة
+  const M = 56; ctx.fillStyle = C.card;
+  ctx.beginPath(); ctx.roundRect(M, M, W-2*M, H-2*M, 42); ctx.fill();
+  ctx.strokeStyle = C.line; ctx.lineWidth = 3; ctx.stroke();
+  ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  const cx = W/2, inner = W-2*M-140;
+  let y = M + 40;
+  // الشجرة
+  const story = st.format==='story';
+  const th = story ? 430 : 330, tw = th*560/712;
+  if(treeImg) ctx.drawImage(treeImg, cx-tw/2, y, tw, th);
+  y += th + 36;
+  ctx.fillStyle = C.faint; ctx.font = `500 26px ${SANS}`;
+  ctx.fillText(`${TREE_SPECIES[gardenSpeciesFor(bookCategoryName(b))].name} في بستاني`, cx, y);
+  y += 78;
+  // العنوان والمؤلف
+  ctx.fillStyle = C.ink; ctx.font = `700 ${story?76:68}px ${SERIF}`;
+  const tl = wrapLines(ctx, b.title, inner, 3);
+  tl.forEach(l=>{ ctx.fillText(l, cx, y); y += story?92:82; });
+  if(b.author){ ctx.fillStyle = C.soft; ctx.font = `500 36px ${SANS}`; ctx.fillText(b.author, cx, y); y += 64; }
+  // النجوم
+  const rating = Math.round(bookBestRating(b));
+  if(rating){
+    const r = 26, gap = 66, x0 = cx + gap*2;
+    for(let i=0;i<5;i++){ starPath(ctx, x0 - i*gap, y, r); ctx.fillStyle = i<rating ? C.gold : C.line; ctx.fill(); }
+    y += 70;
+  }
+  // سطر البيانات
+  const rd = bookReadings(b.id).filter(r=>r.endDate).sort((a,c)=>c.endDate.localeCompare(a.endDate))[0];
+  const meta = [b.category, b.pages? `${b.pages} صفحة` : '', rd && rd.medium].filter(Boolean).join('  ·  ');
+  if(meta){ ctx.fillStyle = C.soft; ctx.font = `400 30px ${SANS}`; ctx.fillText(meta, cx, y); y += 50; }
+  if(rd){
+    const d = rd.startDate && rd.startDate!==rd.endDate ? `قرأته من ${arDate(rd.startDate)} إلى ${arDate(rd.endDate)} ${rd.endDate.slice(0,4)}` : `قرأته في ${arDate(rd.endDate)} ${rd.endDate.slice(0,4)}`;
+    ctx.fillStyle = C.faint; ctx.font = `400 28px ${SANS}`; ctx.fillText(d, cx, y); y += 44;
+  }
+  // المحتوى النصي: مراجعة / فكرة ذهبية / اقتباس
+  const blocks = [];
+  if(st.review){ const t = bookReviewText(b); if(t) blocks.push({label:'مراجعتي', text:t}); }
+  if(st.golden && (b.goldenIdea||'').trim()) blocks.push({label:'الفكرة الذهبية', text:b.goldenIdea.trim()});
+  if(st.quote){ const q = bookShareQuote(b); if(q) blocks.push({label:'اقتباس', text:`«${q.text.trim()}»`}); }
+  const footerH = 110, avail = H - M - footerH - y - 30;
+  if(blocks.length && avail > 120){
+    y += 24;
+    const fs = story?36:33, lh = story?58:52, pad = 72, gap = 22;
+    ctx.font = `400 ${fs}px ${SANS}`;
+    // نوزّع الأسطر على الكتل حسب المساحة المتاحة، ونقصّ من الأطول أولًا
+    blocks.forEach(bl=>{ bl.lines = wrapLines(ctx, bl.text, inner-40, 40); bl.full = bl.lines.length; bl.n = bl.full; });
+    const total = () => blocks.reduce((s,bl)=>s + pad + bl.n*lh + gap, 0);
+    while(total() > avail){ const big = blocks.reduce((m,bl)=>bl.n>m.n?bl:m); if(big.n<=1) break; big.n--; }
+    if(total() > avail) blocks.splice(1);
+    blocks.forEach(bl=>{
+      const lines = bl.n < bl.full ? wrapLines(ctx, bl.text, inner-40, bl.n) : bl.lines;
+      const boxH = pad + lines.length*lh;
+      ctx.fillStyle = st.dark ? '#232B1B' : '#F6F1E3';
+      ctx.beginPath(); ctx.roundRect(M+50, y, W-2*M-100, boxH, 26); ctx.fill();
+      ctx.fillStyle = C.accent; ctx.fillRect(W-M-50-8, y+22, 8, boxH-44);
+      ctx.fillStyle = C.accent; ctx.font = `700 26px ${SANS}`; ctx.textAlign = 'right';
+      ctx.fillText(bl.label, W-M-90, y+46);
+      ctx.fillStyle = C.ink; ctx.font = `400 ${fs}px ${SANS}`;
+      lines.forEach((l,i)=>ctx.fillText(l, W-M-90, y+46+lh*(i+1)-6));
+      ctx.textAlign = 'center';
+      y += boxH + gap;
+    });
+  }
+  // التذييل
+  ctx.strokeStyle = C.line; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(M+80, H-M-footerH); ctx.lineTo(W-M-80, H-M-footerH); ctx.stroke();
+  ctx.fillStyle = C.accent; ctx.font = `700 40px ${SERIF}`; ctx.fillText('بستان', cx, H-M-footerH+62);
+  ctx.fillStyle = C.faint; ctx.font = `400 22px ${SANS}`; ctx.fillText('كل كتاب شجرة', cx, H-M-footerH+94);
+}
+function shareFileName(){ const b = getBook(shareState.id); return `بستان - ${(b?.title||'كتاب').replace(/[\\/:*?"<>|]/g,'')}.png`; }
+function shareBlob(){ return new Promise(res=>document.getElementById('share-canvas').toBlob(res, 'image/png')); }
+async function shareBookImage(){
+  const blob = await shareBlob(); if(!blob) return;
+  const file = new File([blob], shareFileName(), {type:'image/png'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:getBook(shareState.id)?.title||'بستان'}); }catch(e){ if(e.name!=='AbortError') toast('تعذّرت المشاركة، نزّلي الصورة بدلًا من ذلك'); }
+  } else { downloadShareImage(); toast('جهازك لا يدعم المشاركة المباشرة، فنزّلتُ الصورة'); }
+}
+async function downloadShareImage(){
+  const blob = await shareBlob(); if(!blob) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = shareFileName();
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+
 function viewBook(bookId){
   const b = getBook(bookId);
   if(!b) return `<div class="empty"><h3>لم يُعثر على الكتاب</h3><button class="btn" onclick="navigate('library')">${ICONS.back} العودة للمكتبة</button></div>`;
@@ -2219,6 +2395,7 @@ function viewBook(bookId){
       <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn sm" onclick="openBookForm('${b.id}')">${ICONS.edit} تعديل البيانات</button>
         <button class="btn sm" onclick="openReadingForm(null,'${b.id}')">${ICONS.plus} تسجيل قراءة</button>
+        <button class="btn sm primary" onclick="openShareBook('${b.id}')">${ICONS.download} مشاركة كصورة</button>
       </div>
     </div>
   </div>
@@ -2234,6 +2411,7 @@ function viewBook(bookId){
 
   <div class="card" style="margin-top:14px">
     <h3>ملاحظاتي على الكتاب</h3>
+    ${noteField(b,'review','مراجعتي','رأيكِ في الكتاب كما تحبين أن تشاركيه...', true)}
     ${noteField(b,'goldenIdea','الفكرة الذهبية','لو نسيتِ الكتاب كله، ما الفكرة التي تريدين أن تبقى؟', true)}
     <div class="note-field"><label>أهم الأفكار</label>${listEditor(b,'mainIdeas','فكرة جديدة...')}</div>
     ${noteField(b,'summary','التلخيص','تلخيص مختصر (اختياري)...')}
