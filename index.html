@@ -299,6 +299,23 @@ input,select,textarea{font-family:inherit;font-size:14px;}
 .gtree.sel{filter:brightness(1.12);}
 .gsel-card{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2);animation:modal-in .2s ease-out;flex-wrap:wrap;}
 .gsel-tree{width:56px;flex:none;}
+/* ===== المكتبة العامة ===== */
+.catalog-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.catalog-cats{margin:0 0 14px;}
+.catalog-cats .chip .muted{font-weight:400;font-size:12px;opacity:.75;}
+.catalog-item .btn{flex:none;}
+.catalog-pref{margin-top:14px;color:var(--ink-soft);font-size:13px;}
+.catalog-note{border-color:var(--gold);margin-bottom:14px;}
+.catalog-add-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.catalog-add-opts .btn{flex-direction:column;align-items:flex-start;gap:3px;padding:14px;text-align:right;height:auto;}
+.catalog-add-opts .btn span{font-size:12.5px;color:var(--ink-faint);font-weight:400;}
+.bf-suggest{display:flex;flex-direction:column;gap:2px;margin-top:6px;}
+.bf-suggest:empty{display:none;}
+.bf-suggest-head{font-size:12px;color:var(--ink-faint);padding:2px 4px;}
+.bf-suggest-item{display:flex;flex-direction:column;align-items:flex-start;text-align:right;gap:1px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);cursor:pointer;color:var(--ink);}
+.bf-suggest-item span{font-size:12.5px;color:var(--ink-faint);}
+.bf-suggest-item:hover{border-color:var(--primary);}
+@media(max-width:600px){ .catalog-add-opts{grid-template-columns:1fr;} }
 /* ===== مشاركة الكتاب ===== */
 .share-wrap{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:18px;align-items:start;}
 .share-preview{background:var(--surface-2);border-radius:12px;padding:10px;display:flex;justify-content:center;}
@@ -626,6 +643,7 @@ let currentParam = null;
 let searchOpen = false;
 
 const ICONS = {
+  globe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>`,
   garden: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21V10"/><path d="M12 10c0-4 -3-7-7-7 0 4 3 7 7 7Z"/><path d="M12 10c0-4 3-7 7-7 0 4 -3 7-7 7Z"/><circle cx="12" cy="20.5" r="1.2" fill="currentColor" stroke="none"/></svg>`,
   dashboard: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>`,
   library: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h4v16H4z"/><path d="M10 4h4v16h-4z"/><path d="M15.5 4.6l4 15.4-3.9 1-4-15.4z"/></svg>`,
@@ -660,6 +678,7 @@ const NAV = [
   {group:'المكتبة', items:[
     {id:'library', label:'فهرس المكتبة', icon:'library'},
     {id:'shelves', label:'دواليبي', icon:'cabinet'},
+    {id:'catalog', label:'المكتبة العامة', icon:'globe'},
     {id:'wishlist', label:'كتب أوّد شراءها', icon:'wishlist'},
     {id:'reread', label:'كتب أرغب في إعادتها', icon:'review'},
   ]},
@@ -736,8 +755,10 @@ function saveDB(){
       try{
         await fbDb.collection('bustan_users').doc(currentUser.uid).set({ data: JSON.stringify(DB), updatedAt: Date.now() });
       }catch(e){ console.error('تعذر الحفظ في Firebase', e); }
+      if(typeof syncCatalog==='function') setTimeout(syncCatalog, 1500);
     }else{
       try{ await window.storage.set('bustan-db', JSON.stringify(DB)); }catch(e){ console.error('تعذر الحفظ', e); }
+      if(typeof syncCatalog==='function') setTimeout(syncCatalog, 1500);
     }
   }, 250);
 }
@@ -974,6 +995,206 @@ function runSuggestion(){
   </div>`);
 }
 
+// ============ المكتبة العامة: فهرس كتب مشترك بين كل مستخدمي بستان ============
+// يُشارك فقط: العنوان والمؤلف والتصنيف وعدد الصفحات والنوع — بلا هوية من أضافه.
+// التقييمات والمراجعات والقراءات والملاحظات تبقى في ملف كل مستخدم الخاص.
+const CATALOG_FIELDS = ['title','author','category','pages','type'];
+let CATALOG = null, catalogState = 'idle', catalogErr = '', catalogLoadedAt = 0;
+let catalogQuery = '', catalogCat = '', catalogLimit = 60;
+const catalogLocal = !FIREBASE_ENABLED; // وضع بلا Firebase (للتجربة المحلية فقط)
+
+function catalogKey(title, author){ return normTitle(title) + '|' + normTitle(author).replace(/[غ]/g,'ج'); }
+function catalogDocId(title, author){
+  const s = catalogKey(title, author); let h1 = 0x811c9dc5, h2 = 5381;
+  for(let i=0;i<s.length;i++){ const c=s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = ((h2<<5) + h2 + c) >>> 0; }
+  return 'b' + h1.toString(36) + h2.toString(36);
+}
+function catalogCacheKey(){ return 'bustan-catalog-v1'; }
+function catalogPushedKey(){ return 'bustan-catalog-pushed-' + (currentUser?.uid || 'local'); }
+
+async function loadCatalog(force){
+  if(catalogState==='loading') return;
+  if(!force && CATALOG && Date.now()-catalogLoadedAt < 10*60*1000) return;
+  if(!CATALOG){ try{ const c = JSON.parse(localStorage.getItem(catalogCacheKey())||'null'); if(c && Array.isArray(c.items)) CATALOG = c.items; }catch(e){} }
+  catalogState = 'loading';
+  try{
+    let items;
+    if(catalogLocal){ items = JSON.parse(localStorage.getItem('bustan-catalog-local')||'[]'); }
+    else{
+      const snap = await fbDb.collection('bustan_catalog').get();
+      items = snap.docs.map(d=>Object.assign({id:d.id}, d.data()));
+    }
+    CATALOG = items.filter(x=>x && x.title);
+    catalogLoadedAt = Date.now(); catalogState = 'ready'; catalogErr = '';
+    try{ localStorage.setItem(catalogCacheKey(), JSON.stringify({at:catalogLoadedAt, items:CATALOG})); }catch(e){}
+    syncCatalog();
+  }catch(e){
+    console.warn('تعذر تحميل المكتبة العامة', e);
+    catalogState = 'error'; catalogErr = (e && e.code) || 'error';
+  }
+  if(currentView==='catalog') rerenderView();
+}
+
+// كتاب مطابق داخل قائمة (فهرس عام أو مكتبتي)
+function findInList(list, title, author){
+  let best=null, bestScore=0;
+  list.forEach(b=>{
+    const ts = titleScore(title, b.title); if(ts < .85) return;
+    const as = authorSimilar(author, b.author);
+    if(as===false) return;
+    if(ts<1 && as===null && matchWords(title).length<=1) return;
+    const sc = ts + (as?0.1:0);
+    if(sc>bestScore){ best=b; bestScore=sc; }
+  });
+  return best;
+}
+function catalogEntryFrom(b){
+  const e = {title:String(b.title||'').trim().slice(0,250), author:String(b.author||'').trim().slice(0,150), category:String(b.category||'').trim().slice(0,80), pages:+b.pages||0, type:String(b.type||'عام').slice(0,40), createdAt:Date.now()};
+  return e;
+}
+// يرفع كتب المستخدم غير الموجودة في الفهرس العام (مرة لكل كتاب)
+let catalogSyncing = false;
+async function syncCatalog(){
+  if(!CATALOG || catalogState!=='ready' || catalogSyncing || dbLoadFailed) return;
+  if(DB.settings.catalogShare===false) return;
+  let pushed; try{ pushed = new Set(JSON.parse(localStorage.getItem(catalogPushedKey())||'[]')); }catch(e){ pushed = new Set(); }
+  const todo = DB.books.filter(b=>{
+    if(!(b.title||'').trim()) return false;
+    const id = catalogDocId(b.title, b.author);
+    if(pushed.has(id)) return false;
+    if(CATALOG.some(c=>c.id===id) || findInList(CATALOG, b.title, b.author)){ pushed.add(id); return false; }
+    return true;
+  });
+  if(!todo.length){ try{ localStorage.setItem(catalogPushedKey(), JSON.stringify([...pushed])); }catch(e){} return; }
+  catalogSyncing = true;
+  try{
+    for(let i=0;i<todo.length;i+=400){
+      const chunk = todo.slice(i,i+400);
+      const entries = chunk.map(b=>({id:catalogDocId(b.title,b.author), data:catalogEntryFrom(b)}));
+      if(catalogLocal){
+        const all = JSON.parse(localStorage.getItem('bustan-catalog-local')||'[]');
+        entries.forEach(e=>{ if(!all.some(x=>x.id===e.id)) all.push(Object.assign({id:e.id}, e.data)); });
+        localStorage.setItem('bustan-catalog-local', JSON.stringify(all));
+      }else{
+        // كل كتاب يُكتب وحده: لو سبقنا إليه أحد تُرفض الكتابة (القواعد تمنع التعديل) دون أن تفشل البقية
+        await Promise.all(entries.map(e=>fbDb.collection('bustan_catalog').doc(e.id).set(e.data).catch(err=>{ if(err && err.code!=='permission-denied') throw err; })));
+      }
+      entries.forEach(e=>{ pushed.add(e.id); if(!CATALOG.some(c=>c.id===e.id)) CATALOG.push(Object.assign({id:e.id}, e.data)); });
+    }
+    try{ localStorage.setItem(catalogPushedKey(), JSON.stringify([...pushed])); }catch(e){}
+  }catch(e){ console.warn('تعذر رفع الكتب للمكتبة العامة', e); }
+  catalogSyncing = false;
+}
+
+function catalogInMine(c){ return findInList(DB.books, c.title, c.author); }
+function viewCatalog(){
+  if(catalogState!=='ready' && catalogState!=='loading') loadCatalog();
+  const all = CATALOG || [];
+  const q = normTitle(catalogQuery);
+  const cats = {}; all.forEach(c=>{ if(c.category) cats[c.category]=(cats[c.category]||0)+1; });
+  const catList = Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,14);
+  let list = all.filter(c=>(!catalogCat || c.category===catalogCat) && (!q || normTitle(c.title+' '+(c.author||'')).includes(q)));
+  list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const shown = list.slice(0, catalogLimit);
+  const mineN = all.filter(c=>catalogInMine(c)).length;
+  return `
+  <div class="page-head">
+    <div class="eyebrow">لكل من يزرع في بستان</div>
+    <h1>المكتبة العامة</h1>
+    <p>كل كتاب يضيفه أحد في بستان يظهر هنا، وتقدرين تضيفينه لمكتبتك بضغطة. تقييماتك ومراجعاتك وقراءاتك تبقى خاصة بكِ ولا يراها أحد.</p>
+  </div>
+  ${catalogState==='error' && !all.length ? `<div class="card catalog-note">
+      <h3>المكتبة العامة غير مفعّلة بعد</h3>
+      <p class="muted">${catalogErr==='permission-denied' ? 'قاعدة البيانات لا تسمح بعدُ بقراءة الفهرس المشترك. تحتاج قواعد Firestore تحديثًا بسيطًا.' : 'تعذّر الاتصال بالفهرس المشترك الآن.'}</p>
+      <button class="btn sm" onclick="loadCatalog(true)">إعادة المحاولة</button>
+    </div>` : ''}
+  <div class="grid cols-3 catalog-stats" style="margin-bottom:16px">
+    <div class="card stat-card"><div class="stat-num">${fmtN(all.length)}</div><div class="stat-label">كتاب في المكتبة العامة</div></div>
+    <div class="card stat-card"><div class="stat-num">${fmtN(mineN)}</div><div class="stat-label">منها في مكتبتك</div></div>
+    <div class="card stat-card"><div class="stat-num">${fmtN(Object.keys(cats).length)}</div><div class="stat-label">تصنيف</div></div>
+  </div>
+  <div class="filters">
+    <input id="cat-q" type="search" placeholder="ابحثي بالعنوان أو المؤلف..." value="${escapeHtml(catalogQuery)}" oninput="catalogQuery=this.value; catalogLimit=60; rerenderCatalogList()" style="flex:1">
+    <button class="btn" onclick="loadCatalog(true)" title="تحديث">${catalogState==='loading'?'يحدّث…':'تحديث'}</button>
+  </div>
+  ${catList.length? `<div class="chip-row catalog-cats">
+    <button class="chip ${!catalogCat?'on':''}" onclick="catalogCat=''; catalogLimit=60; rerenderView()">الكل</button>
+    ${catList.map(([c,n])=>`<button class="chip ${catalogCat===c?'on':''}" data-c="${escapeHtml(c)}" onclick="catalogCat=this.dataset.c; catalogLimit=60; rerenderView()">${escapeHtml(c)} <span class="muted">${n}</span></button>`).join('')}
+  </div>`:''}
+  <div class="card" id="catalog-list">${catalogListHtml(shown, list.length)}</div>
+  <label class="share-check catalog-pref"><input type="checkbox" ${DB.settings.catalogShare===false?'':'checked'} onchange="DB.settings.catalogShare=this.checked; saveDB(); if(this.checked) syncCatalog()"> أضيفي كتبي الجديدة للمكتبة العامة تلقائيًا (العنوان والمؤلف والتصنيف فقط)</label>`;
+}
+function catalogListHtml(shown, total){
+  if(catalogState==='loading' && !shown.length) return `<p class="muted">يحمّل الفهرس…</p>`;
+  if(!shown.length) return `<p class="muted">${catalogQuery||catalogCat ? 'لا نتائج. جرّبي كلمة أخرى، أو أضيفي الكتاب لمكتبتك فيظهر هنا للجميع.' : 'لا كتب بعد.'}</p>`;
+  return shown.map((c,i)=>{
+    const mine = catalogInMine(c);
+    return `<div class="list-item catalog-item">${numTag(i)}
+      <div style="flex:1;min-width:0">
+        <div class="li-title">${escapeHtml(c.title)}</div>
+        <div class="li-sub">${escapeHtml(c.author||'مؤلف غير معروف')}${c.category?(' · '+escapeHtml(c.category)):''}${c.pages?(' · '+c.pages+' صفحة'):''}</div>
+      </div>
+      ${mine ? `<button class="btn sm ghost" onclick="navigate('book','${mine.id}')">✓ في مكتبتك</button>`
+             : `<button class="btn sm primary" onclick="openCatalogAdd('${c.id}')">${ICONS.plus} أضيفي</button>`}
+    </div>`;
+  }).join('') + (total>shown.length ? `<button class="btn" style="width:100%;margin-top:10px" onclick="catalogLimit+=60; rerenderCatalogList()">عرض المزيد (${fmtN(total-shown.length)})</button>` : '');
+}
+function rerenderCatalogList(){
+  const all = CATALOG||[], q = normTitle(catalogQuery);
+  const list = all.filter(c=>(!catalogCat || c.category===catalogCat) && (!q || normTitle(c.title+' '+(c.author||'')).includes(q))).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const el = document.getElementById('catalog-list'); if(el) el.innerHTML = catalogListHtml(list.slice(0,catalogLimit), list.length);
+}
+function openCatalogAdd(cid){
+  const c = (CATALOG||[]).find(x=>x.id===cid); if(!c) return;
+  openModal(`
+    <div class="modal-head"><h2>إضافة لمكتبتي</h2><button class="modal-close" onclick="closeModal()">×</button></div>
+    <div class="li-title" style="font-size:18px">${escapeHtml(c.title)}</div>
+    <div class="li-sub" style="margin-bottom:14px">${escapeHtml(c.author||'')}${c.category?(' · '+escapeHtml(c.category)):''}${c.pages?(' · '+c.pages+' صفحة'):''}</div>
+    <div class="catalog-add-opts">
+      <button class="btn" onclick="addFromCatalog('${cid}','owned')"><b>عندي نسخته</b><span>يضاف لفهرس مكتبتي</span></button>
+      <button class="btn" onclick="addFromCatalog('${cid}','read')"><b>قرأته</b><span>يضاف وأسجّل قراءتي</span></button>
+      <button class="btn" onclick="addFromCatalog('${cid}','later')"><b>أبي أقرأه</b><span>إلكتروني أو استعارة</span></button>
+      <button class="btn" onclick="addFromCatalog('${cid}','wish')"><b>أبي أشتريه</b><span>لقائمة الشراء</span></button>
+    </div>`);
+}
+function newBookFrom(c, extra){
+  return Object.assign({
+    id: uid(), createdAt: Date.now(),
+    title: c.title, author: c.author||'', category: c.category||'', pages: c.pages? String(c.pages) : '', type: c.type||'عام',
+    status:'لم أبدأ بعد', owned:true, wantsReread:false, shelf:'', notes:'', tags:[],
+    goldenIdea:'', mainIdeas:[], summary:'', applyList:[], impact:'',
+    novel:{characters:'',message:'',impression:'',styles:''},
+    religious:{benefits:'',applications:'',verses:''},
+  }, extra||{});
+}
+function addFromCatalog(cid, mode){
+  const c = (CATALOG||[]).find(x=>x.id===cid); if(!c) return;
+  if(mode==='wish'){
+    if(!DB.wishlist.some(w=>titleScore(w.title,c.title)>=.85)) DB.wishlist.push({id:uid(), title:c.title, createdAt:Date.now()});
+    saveDB(); closeModal(); toast('أُضيف لقائمة الشراء'); rerenderView(); return;
+  }
+  const b = newBookFrom(c, mode==='owned'? {} : mode==='read'? {status:'قرأته', owned:false} : {owned:false});
+  DB.books.push(b); saveDB(); closeModal();
+  toast('زُرعت بذرة جديدة في بستانكِ 🌱');
+  if(mode==='read'){ navigate('book', b.id); setTimeout(()=>openReadingForm(null, b.id), 120); }
+  else rerenderView();
+}
+// اقتراحات من المكتبة العامة أثناء كتابة عنوان كتاب جديد
+function bookFormSuggest(input){
+  const box = document.getElementById('bf-suggest'); if(!box) return;
+  const q = normTitle(input.value);
+  if(!CATALOG || q.length<2){ box.innerHTML=''; return; }
+  const hits = CATALOG.filter(c=>normTitle(c.title).includes(q)).slice(0,6);
+  box.innerHTML = hits.length ? `<div class="bf-suggest-head">من المكتبة العامة</div>` + hits.map(c=>`<button type="button" class="bf-suggest-item" onclick="fillBookFromCatalog('${c.id}')"><b>${escapeHtml(c.title)}</b><span>${escapeHtml(c.author||'')}${c.category?(' · '+escapeHtml(c.category)):''}</span></button>`).join('') : '';
+}
+function fillBookFromCatalog(cid){
+  const c = (CATALOG||[]).find(x=>x.id===cid); if(!c) return;
+  const set = (id,v)=>{ const el=document.getElementById(id); if(el && v) el.value=v; };
+  set('bf-title', c.title); set('bf-author', c.author); set('bf-category', c.category); set('bf-pages', c.pages||'');
+  const t = document.getElementById('bf-type'); if(t && c.type && [...t.options].some(o=>o.value===c.type)) t.value = c.type;
+  document.getElementById('bf-suggest').innerHTML = '';
+}
+
 // ============ توزيع العروض ============
 function renderView(){
   switch(currentView){
@@ -983,6 +1204,7 @@ function renderView(){
     case 'log': return viewLog();
     case 'loans': return viewLoans();
     case 'wishlist': return viewWishlist();
+    case 'catalog': return viewCatalog();
     case 'reread': return viewRereadList();
     case 'book': return viewBook(currentParam);
     case 'shelves': return viewShelves();
@@ -1691,7 +1913,7 @@ function openBookForm(bookId){
   const isEdit = !!b;
   openModal(`
     <div class="modal-head"><h2>${isEdit?'تعديل الكتاب':'كتاب جديد'}</h2><button class="modal-close" onclick="closeModal()">×</button></div>
-    <div class="field"><label>اسم الكتاب *</label><input id="bf-title" value="${escapeHtml(b?.title||'')}"></div>
+    <div class="field"><label>اسم الكتاب *</label><input id="bf-title" autocomplete="off" value="${escapeHtml(b?.title||'')}" ${isEdit?'':'oninput="bookFormSuggest(this)"'}><div id="bf-suggest" class="bf-suggest"></div></div>
     <div class="field-row">
       <div class="field"><label>المؤلف</label><input id="bf-author" value="${escapeHtml(b?.author||'')}"></div>
       <div class="field"><label>التصنيف</label><input id="bf-category" value="${escapeHtml(b?.category||'')}" placeholder="مثل: تطوير ذات، رواية، فكر إسلامي..."></div>
@@ -4020,6 +4242,7 @@ async function init(){
         currentUser = user;
         await loadDB();
         runReadingImports();
+        loadCatalog();
         document.documentElement.setAttribute('data-theme', DB.settings.dark?'dark':'light');
         render();
       }else{
@@ -4030,6 +4253,7 @@ async function init(){
   }else{
     await loadDB();
     runReadingImports();
+    loadCatalog();
     document.documentElement.setAttribute('data-theme', DB.settings.dark?'dark':'light');
     render();
   }

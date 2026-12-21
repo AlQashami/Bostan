@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // بيانات كل مستخدم (قراءاته وتقييماته ومراجعاته) — لصاحبها فقط
+    match /bustan_users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    // المكتبة العامة: بيانات الكتب فقط، يقرؤها كل مسجّل، ويضيف إليها ولا يعدّل أو يحذف
+    match /bustan_catalog/{bookId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['title','author','category','pages','type','createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 250;
+      allow update, delete: if false;
+    }
+  }
+}
