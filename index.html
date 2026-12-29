@@ -307,7 +307,7 @@ input,select,textarea{font-family:inherit;font-size:14px;}
 .miss-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}
 .miss-inputs{display:flex;gap:8px;flex-wrap:wrap;}
 .miss-inputs input{flex:1 1 140px;min-width:0;padding:7px 10px;font-size:14px;}
-.miss-inputs input[type=number]{flex:0 1 110px;}
+.miss-inputs input[data-num]{flex:0 1 110px;}
 .miss-sugg{align-self:flex-start;font-size:12.5px;}
 .miss-done{opacity:.6;}
 .miss-ok{color:var(--primary);font-size:13px;font-weight:600;}
@@ -891,6 +891,75 @@ function renderTopbar(){
   </header>`;
 }
 
+// خانات الأرقام: تقبل الأرقام العربية (٠-٩) والفارسية وتحوّلها فورًا، بلا تبديل لغة الكيبورد
+function toLatinDigits(s){
+  return String(s).replace(/[٠-٩]/g, d=>d.charCodeAt(0)-0x0660).replace(/[۰-۹]/g, d=>d.charCodeAt(0)-0x06F0).replace(/[٫،,]/g,'.');
+}
+function normalizeNumInput(e){
+  const el = e.target;
+  if(!el || !el.matches || !el.matches('input[data-num]')) return;
+  const clean = s => {
+    let v = toLatinDigits(s).replace(/[^0-9.]/g,'');
+    if(el.inputMode!=='decimal') return v.replace(/\./g,'');
+    const i = v.indexOf('.'); return i<0 ? v : v.slice(0,i+1)+v.slice(i+1).replace(/\./g,'');
+  };
+  const v = clean(el.value); if(v===el.value) return;
+  const pos = clean(el.value.slice(0, el.selectionStart ?? el.value.length)).length;
+  el.value = v;
+  if(document.activeElement===el) el.setSelectionRange(pos,pos);
+}
+// في مرحلة الالتقاط: يتحوّل الرقم قبل أن تقرأه أي دالة حفظ
+document.addEventListener('input', normalizeNumInput, true);
+document.addEventListener('change', normalizeNumInput, true);
+
+// خانات التاريخ: المتصفح يرفض الأرقام العربية فيها، فعند كتابة أول رقم عربي نستلم الكتابة نصًا ثم نعيدها تاريخًا
+function dateFieldOrder(){ // نفس ترتيب المتصفح (يوم/شهر/سنة أو غيره)
+  try{
+    const o = new Intl.DateTimeFormat(navigator.language, {calendar:'gregory',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>p.type).filter(x=>['day','month','year'].includes(x));
+    if(o.length===3) return o;
+  }catch(e){}
+  return ['day','month','year'];
+}
+function parseTypedDate(s, order){
+  const seg = s.split('/').filter(Boolean); if(seg.length!==3) return '';
+  const v = {}; order.forEach((k,i)=>v[k]=+seg[i]);
+  if(seg[order.indexOf('year')].length===2) v.year += 2000;
+  const d = new Date(Date.UTC(v.year, v.month-1, v.day));
+  if(v.year<1000 || v.year>9999 || d.getUTCMonth()!==v.month-1 || d.getUTCDate()!==v.day) return '';
+  return d.toISOString().slice(0,10);
+}
+function finishTypedDate(el, iso){
+  const prev = el.dataset.prevDate || '';
+  delete el.dataset.typedDate; delete el.dataset.prevDate;
+  el.type = 'date'; el.value = iso===null ? prev : iso;
+  el.dispatchEvent(new Event('change', {bubbles:true}));
+}
+document.addEventListener('keydown', e=>{
+  const el = e.target;
+  if(!el.matches || !el.matches('input[type=date]') || !/^[٠-٩۰-۹]$/.test(e.key)) return;
+  e.preventDefault();
+  el.dataset.prevDate = el.value; el.dataset.typedDate = '1';
+  el.type = 'text'; el.inputMode = 'numeric'; el.value = toLatinDigits(e.key);
+  el.focus(); el.setSelectionRange(1,1);
+}, true);
+document.addEventListener('input', e=>{
+  const el = e.target; if(!el.dataset || !el.dataset.typedDate) return;
+  const order = dateFieldOrder(), width = k => k==='year'?4:2;
+  let v = toLatinDigits(el.value).replace(/[^0-9]+/g,'/').replace(/^\//,'');
+  if(!(e.inputType||'').startsWith('delete')){
+    const seg = v.split('/'), last = seg.length-1;
+    if(last<2 && seg[last].length>=width(order[last])) v += '/';
+    if(last===2 && seg[2].length>=width(order[2])){ const iso = parseTypedDate(v, order); if(iso){ finishTypedDate(el, iso); return; } }
+  }
+  el.value = v;
+}, true);
+document.addEventListener('focusout', e=>{
+  const el = e.target; if(!el.dataset || !el.dataset.typedDate) return;
+  const iso = el.value ? parseTypedDate(el.value, dateFieldOrder()) : '';
+  if(el.value && !iso) toast('التاريخ غير مكتمل أو غير صحيح');
+  finishTypedDate(el, el.value && !iso ? null : iso);
+}, true);
+
 function wireGlobalEvents(){
   document.addEventListener('click', function(e){
     const box = document.getElementById('search-results-box');
@@ -1255,7 +1324,7 @@ function viewMissing(){
 function missingRowHtml(b, i){
   const miss = bookMissing(b), sug = missingSuggestion(b);
   const inp = k => k==='pages'
-    ? `<input type="number" min="1" placeholder="الصفحات" value="${escapeHtml(b.pages||'')}" onchange="setMissingField('${b.id}','pages',this.value)">`
+    ? `<input type="text" data-num inputmode="numeric" min="1" placeholder="الصفحات" value="${escapeHtml(b.pages||'')}" onchange="setMissingField('${b.id}','pages',this.value)">`
     : `<input placeholder="${MISSING_FIELDS[k]}" ${k==='category'?'list="miss-cats"':''} value="${escapeHtml(b[k]||'')}" onchange="setMissingField('${b.id}','${k}',this.value)">`;
   return `<div class="list-item miss-row" id="miss-${b.id}">${numTag(i)}
     <div class="miss-main">
@@ -1718,7 +1787,7 @@ function goalsCardHtml(){
     ${goalAdding? `<div class="goal-add">
       <select class="quick-select" onchange="goalNewType=this.value; rerenderView()">${Object.entries(GOAL_TYPES).map(([k,t])=>`<option value="${k}" ${k===goalNewType?'selected':''}>${t.label}</option>`).join('')}</select>
       ${T.needsCat? `<select id="goal-cat" class="quick-select">${cats.map(c=>`<option>${escapeHtml(c)}</option>`).join('')}</select>`:''}
-      <input id="goal-target" type="number" inputmode="decimal" min="${T.ratio?1:1}" ${T.max?`max="${T.max}"`:''} step="${T.step||1}" placeholder="${T.ratio?'مثلًا ٤':'الرقم'}" style="width:100px" onkeydown="if(event.key==='Enter') addGoal()">
+      <input id="goal-target" type="text" data-num inputmode="decimal" min="${T.ratio?1:1}" ${T.max?`max="${T.max}"`:''} step="${T.step||1}" placeholder="${T.ratio?'مثلًا ٤':'الرقم'}" style="width:100px" onkeydown="if(event.key==='Enter') addGoal()">
       <span class="muted" style="font-size:12px">${T.unit}${T.hint?' · '+T.hint:''}</span>
       <button class="btn sm primary" onclick="addGoal()">إضافة</button>
     </div>`:''}
@@ -1730,7 +1799,7 @@ function goalsCardHtml(){
         </div>
         <div class="progress"><div style="width:${Math.round(p.pct*100)}%"></div>${!Tt.ratio && yearElapsed(year)>0 && yearElapsed(year)<1? `<i class="gi-mark" style="inset-inline-start:${Math.round((Tt.byMonth? Math.ceil(yearElapsed(year)*12)/g.target : yearElapsed(year))*100)}%" title="أين يُفترض أن تكوني الآن"></i>`:''}</div>
         <div class="gi-foot"><span>${Tt.ratio? '' : `${fmtN(p.value)} من ${fmtN(g.target)} · `}${p.line}</span>
-          <span class="gi-actions"><input type="number" value="${g.target}" step="${Tt.step||1}" min="1" aria-label="تعديل الهدف" onchange="updateGoal('${g.id}', this.value)"><button class="btn sm ghost" onclick="removeGoal('${g.id}')" aria-label="حذف">${ICONS.trash}</button></span>
+          <span class="gi-actions"><input type="text" data-num inputmode="decimal" value="${g.target}" step="${Tt.step||1}" min="1" aria-label="تعديل الهدف" onchange="updateGoal('${g.id}', this.value)"><button class="btn sm ghost" onclick="removeGoal('${g.id}')" aria-label="حذف">${ICONS.trash}</button></span>
         </div>
       </div>`; }).join('')}</div>`
     : `<p class="muted" style="margin:10px 0 0">لا أهداف بعد. أضيفي هدفًا، أو دعيني أقترح أهدافًا مبنية على قراءتك في ${+year-1}.</p>`}`;
@@ -1866,7 +1935,7 @@ function goalCardHtml(curYear, yearlyGoal, finishedThisYear){
         <p class="muted" style="margin:0">${nextYear? 'كم كتابًا تودّين قراءته العام القادم؟' : 'كم كتابًا تودّين قراءته هذا العام؟'}</p>
       </div>
       <div class="inline-add" style="margin:0">
-        <input id="yg-target" type="number" inputmode="numeric" min="1" value="${yearlyGoal||''}" placeholder="مثلًا ٢٤" style="width:110px" onkeydown="if(event.key==='Enter') saveYearlyGoal()">
+        <input id="yg-target" type="text" data-num inputmode="numeric" min="1" value="${yearlyGoal||''}" placeholder="مثلًا ٢٤" style="width:110px" onkeydown="if(event.key==='Enter') saveYearlyGoal()">
         <button class="btn primary" onclick="saveYearlyGoal()">حفظ</button>
         ${yearlyGoal? `<button class="btn ghost" onclick="clearYearlyGoal()">حذف الهدف</button>` : ''}
       </div>
@@ -1916,7 +1985,7 @@ function renderCurrentlyReading(){
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
           <div style="cursor:pointer" onclick="navigate('book','${b.id}')">${numTag(i)}<span class="li-title">${escapeHtml(b.title)}</span><span class="li-sub"> — ${escapeHtml(b.author||'')}</span></div>
           ${pages>0? `<div style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-faint)">
-            <input type="number" inputmode="numeric" min="0" max="${pages}" value="${cur}" class="page-input" onchange="updateCurrentPage('${b.id}', this.value)">
+            <input type="text" data-num inputmode="numeric" min="0" max="${pages}" value="${cur}" class="page-input" onchange="updateCurrentPage('${b.id}', this.value)">
             <span>من ${pages}</span>
           </div>` : `<button class="btn sm ghost" onclick="navigate('book','${b.id}')">تسجيل عدد الصفحات</button>`}
         </div>
@@ -2107,7 +2176,7 @@ function openBookForm(bookId){
     <div class="field checkbox-row"><input type="checkbox" id="bf-reread" ${b?.wantsReread?'checked':''}><label>أرغب في إعادة قراءة هذا الكتاب مستقبلًا</label></div>
     <details class="extra-details">
       <summary>معلومات إضافية</summary>
-      <div class="field"><label>عدد الصفحات (اختياري)</label><input id="bf-pages" type="number" value="${b?.pages||''}"></div>
+      <div class="field"><label>عدد الصفحات (اختياري)</label><input id="bf-pages" type="text" data-num inputmode="numeric" value="${b?.pages||''}"></div>
       <div class="field"><label>ملاحظات</label><textarea id="bf-notes">${escapeHtml(b?.notes||'')}</textarea></div>
       <div class="field"><label>وسوم (افصلي بينها بفاصلة)</label><input id="bf-tags" value="${(b?.tags||[]).join('، ')}"></div>
     </details>
@@ -2890,7 +2959,7 @@ function bookProgressWidget(b){
   return `<div style="margin-top:10px;max-width:340px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-faint);margin-bottom:4px">
       <span>تقدّمك في القراءة</span>
-      <span><input type="number" inputmode="numeric" min="0" max="${pages}" value="${cur}" class="page-input" onchange="updateCurrentPage('${b.id}', this.value)"> من ${pages} (${pct}%)</span>
+      <span><input type="text" data-num inputmode="numeric" min="0" max="${pages}" value="${cur}" class="page-input" onchange="updateCurrentPage('${b.id}', this.value)"> من ${pages} (${pct}%)</span>
     </div>
     <div class="progress"><div style="width:${pct}%"></div></div>
   </div>`;
@@ -2981,8 +3050,8 @@ function viewShelves(){
     <h3>دولاب جديد</h3>
     <div class="cab-form">
       <div class="field"><label>اسم الدولاب</label><input id="cab-name" placeholder="مثل: دولاب الصالة"></div>
-      <div class="field"><label>عدد الرفوف (طولًا)</label><input id="cab-rows" type="number" inputmode="numeric" min="1" max="15" value="4"></div>
-      <div class="field"><label>عدد الخانات (عرضًا)</label><input id="cab-cols" type="number" inputmode="numeric" min="1" max="10" value="3"></div>
+      <div class="field"><label>عدد الرفوف (طولًا)</label><input id="cab-rows" type="text" data-num inputmode="numeric" min="1" max="15" value="4"></div>
+      <div class="field"><label>عدد الخانات (عرضًا)</label><input id="cab-cols" type="text" data-num inputmode="numeric" min="1" max="10" value="3"></div>
       <button class="btn primary" onclick="addCabinet()">${ICONS.plus} إضافة</button>
     </div>
   </div>
