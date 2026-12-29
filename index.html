@@ -707,7 +707,7 @@ const NAV = [
   ]},
 ];
 
-const NAV_PARENT = {book:'library', cabinet:'shelves'};
+const NAV_PARENT = {book:'library', author:'library', cabinet:'shelves'};
 const BOTTOM_NAV = [
   {id:'dashboard', label:'الرئيسية', icon:'dashboard'},
   {id:'garden', label:'بستاني', icon:'garden'},
@@ -1220,7 +1220,7 @@ function catalogListHtml(shown, total){
     return `<div class="list-item catalog-item">${numTag(i)}
       <div style="flex:1;min-width:0">
         <div class="li-title">${escapeHtml(c.title)}</div>
-        <div class="li-sub">${escapeHtml(c.author||'مؤلف غير معروف')}${c.category?(' · '+escapeHtml(c.category)):''}${c.pages?(' · '+c.pages+' صفحة'):''}</div>
+        <div class="li-sub">${authorLink(c.author)||'مؤلف غير معروف'}${c.category?(' · '+escapeHtml(c.category)):''}${c.pages?(' · '+c.pages+' صفحة'):''}</div>
       </div>
       ${mine ? `<button class="btn sm ghost" onclick="navigate('book','${mine.id}')">✓ في مكتبتك</button>`
              : `<button class="btn sm primary" onclick="openCatalogAdd('${c.id}')">${ICONS.plus} أضيفي</button>`}
@@ -1443,6 +1443,97 @@ function viewAdmin(){
     </div>`).join('')}</div>`;
 }
 
+// ============ المؤلفون: صفحة تجمع كل كتب المؤلف مهما اختلفت كتابة اسمه ============
+const AUTHOR_TITLES = new Set(['د','دكتور','دكتوره','شيخ','امام','استاذ','بن']);
+const authorTokCache = new Map();
+function authorTokens(name){
+  if(authorTokCache.has(name)) return authorTokCache.get(name);
+  const w = normTitle(name).replace(/غ/g,'ج').toLowerCase().split(' ').filter(x=>x && !AUTHOR_TITLES.has(x)), out = [];
+  for(let i=0;i<w.length;i++){ // عبد الله = عبدالله، أبو حامد = اسم واحد
+    if(['عبد','ابو','ابي','ابن'].includes(w[i]) && w[i+1]) out.push(w[i]+w[++i]);
+    else out.push(w[i].replace(/^عبدال/,'عبد'));
+  }
+  authorTokCache.set(name, out); return out;
+}
+const sameWord = (a,b) => a===b || (a.length>=5 && b.length>=5 && dice(a,b)>=.8);
+// نفس المؤلف: الاسم الأول والأخير متطابقان، وما بينهما في الأقصر موجود في الأطول
+function sameAuthorName(a, b){
+  a = String(a||'').trim(); b = String(b||'').trim();
+  if(!a || !b) return false;
+  if(a===b) return true;
+  const x = authorTokens(a), y = authorTokens(b);
+  if(x.length && x.join(' ')===y.join(' ')) return true;
+  if(!isRealAuthor(a) || !isRealAuthor(b) || x.length<2 || y.length<2) return false;
+  if(!sameWord(x[0],y[0]) || !sameWord(x[x.length-1],y[y.length-1])) return false;
+  const [sh,lg] = x.length<=y.length ? [x,y] : [y,x];
+  return sh.every(w=>lg.some(z=>sameWord(w,z)));
+}
+// اسم قريب لا نجزم به (مثل «كويلو» و«باولو كويلو»): يُعرض على المستخدمة لتقرر
+function maybeSameAuthor(a, b){
+  if(!isRealAuthor(a) || !isRealAuthor(b) || sameAuthorName(a,b)) return false;
+  const x = authorTokens(a), y = authorTokens(b); if(!x.length || !y.length) return false;
+  return sameWord(x[x.length-1], y[y.length-1]) && (x.length===1 || y.length===1 || dice(x[0],y[0])>=.6);
+}
+// اسم موحّد لكل مؤلف: الأكثر استعمالًا، ثم الأطول
+function canonicalAuthors(names){
+  const cnt = [...countBy(names.filter(Boolean), x=>x)].sort((a,b)=>b[1]-a[1] || b[0].length-a[0].length), reps = [], map = new Map();
+  cnt.forEach(([n])=>{ const r = reps.find(x=>sameAuthorName(x,n)); if(r) map.set(n,r); else { reps.push(n); map.set(n,n); } });
+  return map;
+}
+function authorLink(name, cls){
+  return name ? `<span class="${cls||'link-like'}" data-author="${escapeHtml(name)}" onclick="event.stopPropagation(); openAuthor(this.dataset.author)" title="كل كتب هذا المؤلف">${escapeHtml(name)}</span>` : '';
+}
+let authorBack = null;
+function openAuthor(name){
+  if(currentView!=='author') authorBack = {view:currentView, param:currentParam};
+  navigate('author', name);
+}
+function viewAuthor(name){
+  const books = DB.books.filter(b=>sameAuthorName(b.author, name)).sort((a,b)=>(a.title||'').localeCompare(b.title||'','ar'));
+  const manual = DB.readings.filter(r=>!getBook(r.bookId) && r.manualTitle && sameAuthorName(r.manualAuthor, name));
+  const isRead = b => b.status==='قرأته' || bookReadings(b.id).some(r=>r.endDate);
+  const rated = books.map(b=>bookBestRating(b)).concat(manual.map(r=>Number(r.rating)||0)).filter(Boolean);
+  const pages = books.filter(isRead).reduce((s,b)=>s+(Number(b.pages)||0),0);
+  const spell = [...new Set(books.map(b=>b.author.trim()))].filter(n=>n!==name);
+  const near = [...countBy(DB.books.filter(b=>maybeSameAuthor(b.author||'', name)), b=>b.author.trim())];
+  const more = (CATALOG||[]).filter(c=>sameAuthorName(c.author, name) && !catalogInMine(c));
+  const back = authorBack || {view:'library', param:null};
+  return `
+  <button class="btn ghost sm" onclick="navigate('${back.view}', ${back.param? 'authorBack.param' : 'null'})" style="margin-bottom:10px">${ICONS.back} رجوع</button>
+  <div class="page-head">
+    <div class="eyebrow">المؤلف</div>
+    <h1>${escapeHtml(name)}</h1>
+    ${spell.length? `<p>ومكتوب عندك أيضًا: ${spell.map(escapeHtml).join('، ')}</p>`:''}
+  </div>
+  <div class="grid cols-4" style="margin-bottom:16px">
+    <div class="card stat-card"><div class="stat-num">${fmtN(books.length+manual.length)}</div><div class="stat-label">كتاب عندك</div></div>
+    <div class="card stat-card"><div class="stat-num">${fmtN(books.filter(isRead).length+manual.filter(r=>r.endDate).length)}</div><div class="stat-label">قرأتِه</div></div>
+    <div class="card stat-card"><div class="stat-num">${fmtN(pages)}</div><div class="stat-label">صفحة مقروءة</div></div>
+    <div class="card stat-card"><div class="stat-num">${rated.length? fmt1(rated.reduce((a,b)=>a+b,0)/rated.length) : '—'}</div><div class="stat-label">متوسط تقييمك</div></div>
+  </div>
+  ${near.length? `<div class="card" style="margin-bottom:14px"><h3>هل هؤلاء نفس المؤلف؟</h3>${near.map(([n,c])=>`<div class="list-item">
+      <div style="flex:1;min-width:0">${authorLink(n)} <span class="li-sub">${fmtN(c)} كتاب</span></div>
+      <button class="btn sm" data-from="${escapeHtml(n)}" data-to="${escapeHtml(name)}" onclick="unifyAuthor(this.dataset.from, this.dataset.to)">نعم، وحّدي الاسم</button></div>`).join('')}</div>`:''}
+  <div class="card"><h3>كتبه عندك</h3>
+    ${books.length+manual.length===0? `<p class="muted">لا كتب لهذا المؤلف عندك.</p>`:''}
+    ${books.map((b,i)=>`<div class="list-item" style="cursor:pointer" onclick="navigate('book','${b.id}')">${numTag(i)}
+      <div style="flex:1;min-width:0"><div class="li-title">${escapeHtml(b.title)}</div>
+      <div class="li-sub">${[b.status||'لم أبدأ بعد', b.category, +b.pages? b.pages+' صفحة':'', b.owned?'في مكتبتك':'خارج المكتبة'].filter(Boolean).map(escapeHtml).join(' · ')}</div></div>
+      ${bookBestRating(b)? starsHtml(bookBestRating(b), false):''}</div>`).join('')}
+    ${manual.map((r,i)=>`<div class="list-item">${numTag(books.length+i)}<div style="flex:1;min-width:0"><div class="li-title">${escapeHtml(r.manualTitle)}</div><div class="li-sub">من سجل القراءة</div></div>${r.rating? starsHtml(r.rating,false):''}</div>`).join('')}
+  </div>
+  ${more.length? `<div class="card" style="margin-top:14px"><h3>له في المكتبة العامة</h3>${more.map((c,i)=>`<div class="list-item">${numTag(i)}
+      <div style="flex:1;min-width:0"><div class="li-title">${escapeHtml(c.title)}</div><div class="li-sub">${escapeHtml(c.category||'')}</div></div>
+      <button class="btn sm primary" onclick="openCatalogAdd('${c.id}')">${ICONS.plus} أضيفي</button></div>`).join('')}</div>`:''}`;
+}
+function unifyAuthor(from, to){
+  if(!confirm(`تغيير اسم المؤلف «${from}» إلى «${to}» في كل كتبك؟`)) return;
+  DB.books.forEach(b=>{ if((b.author||'').trim()===from) b.author = to; });
+  DB.readings.forEach(r=>{ if((r.manualAuthor||'').trim()===from) r.manualAuthor = to; });
+  DB.quotes.forEach(q=>{ if((q.author||'').trim()===from) q.author = to; });
+  saveDB(); rerenderView(); toast('توحّد اسم المؤلف');
+}
+
 // ============ توزيع العروض ============
 function renderView(){
   switch(currentView){
@@ -1454,6 +1545,7 @@ function renderView(){
     case 'wishlist': return viewWishlist();
     case 'catalog': return viewCatalog();
     case 'missing': return viewMissing();
+    case 'author': return viewAuthor(currentParam);
     case 'admin': return viewAdmin();
     case 'reread': return viewRereadList();
     case 'book': return viewBook(currentParam);
@@ -1482,7 +1574,7 @@ const isRealAuthor = a => a && !/مجموع|مؤلفين|مولفين|باحثي
 
 // كل قراءة منتهية مع بيانات كتابها
 function readingRecords(){
-  return DB.readings.filter(r=>r.endDate && /^\d{4}-\d{2}-\d{2}$/.test(r.endDate)).map(r=>{
+  const recs = DB.readings.filter(r=>r.endDate && /^\d{4}-\d{2}-\d{2}$/.test(r.endDate)).map(r=>{
     const b = getBook(r.bookId);
     const title = b ? b.title : r.manualTitle;
     if(!title) return null;
@@ -1491,6 +1583,9 @@ function readingRecords(){
       pages: Number(b?.pages)||0, rating: Number(r.rating)||0, end: r.endDate, start,
       days: start ? toDay(r.endDate)-toDay(start)+1 : 0, medium: r.medium||'غير محدد', reread: !!r.reread, id: r.id };
   }).filter(Boolean);
+  const canon = canonicalAuthors(recs.map(x=>x.author));
+  recs.forEach(x=>{ if(x.author) x.author = canon.get(x.author); });
+  return recs;
 }
 function yearsWithData(){ return [...new Set(readingRecords().map(x=>x.end.slice(0,4)))].sort(); }
 function yearElapsed(year){
@@ -1598,7 +1693,7 @@ function hbarsHtml(items, o){
   const max = Math.max(1, ...items.map(i=>i.value));
   return `<div class="hbars">${items.map(i=>`
     <div class="hb-row" data-tip="${escapeHtml(i.tip||'')}" tabindex="0">
-      <span class="hb-lbl" title="${escapeHtml(i.label)}">${escapeHtml(i.label)}</span>
+      <span class="hb-lbl" title="${escapeHtml(i.label)}">${i.author? authorLink(i.label) : escapeHtml(i.label)}</span>
       <span class="hb-track"><span class="hb-bar ${i.hl?'hl':''}" style="width:${Math.max(3, i.value/max*100)}%"></span></span>
       <span class="hb-val">${o.fmt?o.fmt(i.value):fmtN(i.value)}${i.sub?`<small>${escapeHtml(i.sub)}</small>`:''}</span>
     </div>`).join('')}</div>`;
@@ -1621,7 +1716,7 @@ function insightsFor(s, prev){
   if(s.slowest && s.slowest.days>14) out.push(`أطول رفقة: ${bookLink(s.slowest)} بقي معكِ ${fmtN(s.slowest.days)} يومًا.`);
   if(s.favCat) out.push(`أعلى تقييم عندكِ لتصنيف <b>${escapeHtml(s.favCat.cat)}</b> (${fmt1(s.favCat.avgRating)} من 5 في ${fmtN(s.favCat.n)} كتب).`);
   if(s.cats[0]) out.push(`<b>${escapeHtml(s.cats[0].cat)}</b> أكثر ما قرأتِ: ${Math.round(s.cats[0].n/s.n*100)}% من كتبكِ.`);
-  if(s.authors[0] && s.authors[0].n>1) out.push(`أكثر مؤلف رافقكِ: <b>${escapeHtml(s.authors[0].a)}</b> بـ${fmtN(s.authors[0].n)} كتب.`);
+  if(s.authors[0] && s.authors[0].n>1) out.push(`أكثر مؤلف رافقكِ: <b>${authorLink(s.authors[0].a)}</b> بـ${fmtN(s.authors[0].n)} كتب.`);
   if(s.year && s.hasHistory && s.newAuthors) out.push(`تعرّفتِ على <b>${fmtN(s.newAuthors)}</b> مؤلفًا جديدًا لم تقرئي لهم من قبل.`);
   if(s.longestGap && s.longestGap.days>7) out.push(`أطول فترة بلا إنهاء كتاب: ${fmtN(s.longestGap.days)} يومًا (بين ${arDate(s.longestGap.from.end)} و${arDate(s.longestGap.to.end)}).`);
   if(s.bestWeek>2) out.push(`أقوى أسبوع: ${fmtN(s.bestWeek)} كتب في سبعة أيام بدءًا من ${arDate(s.bestWeekStart)}.`);
@@ -1674,7 +1769,7 @@ function dashboardDataHtml(){
       <div class="card"><h3>${year?'الكتب شهرًا بشهر':'الكتب سنةً بسنة'}</h3>${timeChart}</div>
       <div class="card"><h3>${year?'الصفحات شهرًا بشهر':'الصفحات سنةً بسنة'}</h3>${pagesChart}</div>
       <div class="card"><h3>التصنيفات</h3>${hbarsHtml(s.cats.slice(0,8).map(c=>({label:c.cat, value:c.n, sub: c.ratedN? ` · ★${fmt1(c.avgRating)}`:'', tip:`${c.cat}: ${fmtN(c.n)} كتاب · ${fmtN(c.pages)} صفحة${c.ratedN?` · متوسط التقييم ${fmt1(c.avgRating)}`:''}`})))}</div>
-      <div class="card"><h3>أكثر المؤلفين</h3>${hbarsHtml(s.authors.slice(0,8).map(a=>({label:a.a, value:a.n, sub: a.avgRating? ` · ★${fmt1(a.avgRating)}`:'', tip:`${a.a}: ${fmtN(a.n)} كتاب`})))}</div>
+      <div class="card"><h3>أكثر المؤلفين</h3>${hbarsHtml(s.authors.slice(0,8).map(a=>({label:a.a, author:true, value:a.n, sub: a.avgRating? ` · ★${fmt1(a.avgRating)}`:'', tip:`${a.a}: ${fmtN(a.n)} كتاب`})))}</div>
       <div class="card"><h3>توزيع تقييماتك</h3>${vbarsHtml(s.ratingDist.map((v,i)=>({label:'★'.repeat(i+1), value:v, tip:`${i+1} من 5: ${fmtN(v)} كتاب`})), {h:90})}</div>
       <div class="card"><h3>كم يومًا يأخذ الكتاب</h3>${vbarsHtml(s.durBuckets, {h:90})}</div>
       <div class="card"><h3>أطوال الكتب (صفحات)</h3>${vbarsHtml(s.lenBuckets, {h:90})}</div>
@@ -2061,7 +2156,7 @@ function renderLibraryTable(books){
   ${books.map((b,i)=>{ const loc = bookLocationLabel(b); return `<tr class="clickable" onclick="navigate('book','${b.id}')">
     <td class="td-num">${i+1}</td><td class="td-title">${escapeHtml(b.title)}</td>
     <td class="td-rating" onclick="event.stopPropagation()">${bookRatingStars(b)}</td>
-    <td class="td-author">${b.author? `<span data-author="${escapeHtml(b.author)}" onclick="event.stopPropagation(); filterByAuthor(this.dataset.author)" class="link-like" title="عرض كل كتب هذا المؤلف">${escapeHtml(b.author)}</span>` : '—'}</td>
+    <td class="td-author">${authorLink(b.author) || '—'}</td>
     <td class="td-loc">${loc? `<span class="loc-line">${ICONS.cabinet}<span>${escapeHtml(loc)}</span></span>` : '<span class="muted">—</span>'}</td>
     <td onclick="event.stopPropagation()">
       <select class="quick-select" style="${categoryQuickStyle()}" onchange="quickSetCategory('${b.id}', this.value)">
@@ -2149,12 +2244,6 @@ function filterLibrary(){
   if(text) books = books.filter(b=>(b.title||'').toLowerCase().includes(text) || (b.author||'').toLowerCase().includes(text));
   books = sortBooksBy(books, currentLibrarySort);
   document.getElementById('library-table').innerHTML = renderLibraryTable(books);
-}
-function filterByAuthor(author){
-  if(currentView!=='library') navigate('library');
-  if(!document.getElementById('f-text')) return;
-  document.getElementById('f-text').value = author;
-  filterLibrary();
 }
 
 // ============ نموذج إضافة/تعديل كتاب ============
@@ -2246,7 +2335,7 @@ function viewLog(){
       const author = b ? (b.author||'') : (r.manualAuthor||'');
       return `<div class="list-item">${numTag(i)}
         <div style="${b?'cursor:pointer':''};flex:1" ${b?`onclick="navigate('book','${b.id}')"`:''}>
-          <div class="li-title">${escapeHtml(title)} <span style="color:var(--ink-faint);font-weight:400">— ${escapeHtml(author)}</span></div>
+          <div class="li-title">${escapeHtml(title)} <span style="color:var(--ink-faint);font-weight:400">${author? `— ${authorLink(author)}`:''}</span></div>
           <div class="li-sub">${r.startDate?('بدأت: '+r.startDate):''} ${r.endDate?(' · انتهت: '+r.endDate):' · جارية'} · ${r.medium||''} ${r.reread?' · إعادة قراءة':''}</div>
         </div>
         <div style="display:flex;align-items:center;gap:10px">
@@ -2849,7 +2938,7 @@ function viewBook(bookId){
       <div class="book-tree" onclick="navigate('garden')" title="عرض بستانك">${bookTreeHtml(b)}<div class="bt-label">${TREE_SPECIES[gardenSpeciesFor(bookCategoryName(b))].name} · ${growthLabel(bookGrowth(b)).split(' — ')[0]}</div></div>
     </div>
     <div style="flex:1;min-width:0">
-      <div class="eyebrow">${b.author? `<span class="link-like" data-author="${escapeHtml(b.author)}" onclick="filterByAuthor(this.dataset.author)">${escapeHtml(b.author)}</span>` : 'مؤلف غير معروف'}</div>
+      <div class="eyebrow">${authorLink(b.author) || 'مؤلف غير معروف'}</div>
       <h1 class="book-title">${escapeHtml(b.title)}</h1>
       <div class="chip-row">
         <select class="status-quick" style="${statusQuickStyle(b.status||'لم أبدأ بعد')}" onchange="quickSetStatus('${b.id}', this.value)">
@@ -2966,12 +3055,12 @@ function bookProgressWidget(b){
 }
 
 function relatedBooksCard(b){
-  const sameAuthor = b.author ? DB.books.filter(x=>x.id!==b.id && x.owned && x.author && x.author.trim()===b.author.trim()) : [];
+  const sameAuthor = b.author ? DB.books.filter(x=>x.id!==b.id && sameAuthorName(x.author, b.author)) : [];
   const sameCategory = b.category ? DB.books.filter(x=>x.id!==b.id && x.owned && x.category===b.category && !sameAuthor.some(s=>s.id===x.id)).slice(0,8) : [];
   if(sameAuthor.length===0 && sameCategory.length===0) return '';
   return `<div class="card" style="margin-top:14px">
-    <h3 style="margin-bottom:10px">كتب مرتبطة في مكتبتك</h3>
-    ${sameAuthor.length? `<p class="muted" style="margin-bottom:6px">لنفس المؤلف</p>${sameAuthor.map((x,i)=>`<div class="list-item" onclick="navigate('book','${x.id}')" style="cursor:pointer">${numTag(i)}<span class="li-title">${escapeHtml(x.title)}</span><span class="li-sub">${x.status||''}</span></div>`).join('')}` : ''}
+    <h3 style="margin-bottom:10px">كتب مرتبطة</h3>
+    ${sameAuthor.length? `<p class="muted" style="margin-bottom:6px">لنفس المؤلف — ${authorLink(b.author)}</p>${sameAuthor.map((x,i)=>`<div class="list-item" onclick="navigate('book','${x.id}')" style="cursor:pointer">${numTag(i)}<span class="li-title">${escapeHtml(x.title)}</span><span class="li-sub">${x.status||''}</span></div>`).join('')}` : ''}
     ${sameCategory.length? `<p class="muted" style="margin:${sameAuthor.length?'12px':'0'} 0 6px">من نفس التصنيف — ${escapeHtml(b.category)}</p>${sameCategory.map((x,i)=>`<div class="list-item" onclick="navigate('book','${x.id}')" style="cursor:pointer">${numTag(i)}<span class="li-title">${escapeHtml(x.title)}</span><span class="li-sub">${escapeHtml(x.author||'')}</span></div>`).join('')}` : ''}
   </div>`;
 }
@@ -3493,7 +3582,7 @@ function viewReview(){
     ${hl('أسرع قراءة', s.fastest? bookLink(s.fastest):'—', s.fastest? `${fmtN(s.fastest.pace)} صفحة/يوم`:'')}
     ${hl('أطول رفقة', s.slowest? bookLink(s.slowest):'—', s.slowest? fmtN(s.slowest.days)+' يومًا':'')}
     ${hl('أغزر شهر', s.bestMonth? AR_MONTHS[s.bestMonth.i]:'—', s.bestMonth? `${fmtN(s.bestMonth.books)} كتب · ${fmtN(s.bestMonth.pages)} صفحة`:'')}
-    ${hl('أكثر مؤلف رافقكِ', s.authors[0]? escapeHtml(s.authors[0].a):'—', s.authors[0]? fmtN(s.authors[0].n)+' كتب':'')}
+    ${hl('أكثر مؤلف رافقكِ', s.authors[0]? authorLink(s.authors[0].a):'—', s.authors[0]? fmtN(s.authors[0].n)+' كتب':'')}
     ${hl('التصنيف الأعلى تقييمًا', s.favCat? escapeHtml(s.favCat.cat):'—', s.favCat? `★ ${fmt1(s.favCat.avgRating)} في ${fmtN(s.favCat.n)} كتب`:'')}
     ${hl('أقوى أسبوع', fmtN(s.bestWeek)+' كتب', s.bestWeekStart? 'من '+arDate(s.bestWeekStart):'')}
     ${hl('إيقاعكِ', fmt1(s.pace)+' صفحة/يوم', `الكتاب يأخذ ${fmt1(s.medianDays)} يوم عادةً`)}
