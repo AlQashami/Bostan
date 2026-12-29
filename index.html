@@ -309,7 +309,7 @@ input,select,textarea{font-family:inherit;font-size:14px;}
 .miss-inputs input{flex:1 1 140px;min-width:0;padding:7px 10px;font-size:14px;}
 .miss-inputs input[data-num]{flex:0 1 110px;}
 .miss-sugg{align-self:flex-start;font-size:12.5px;}
-.miss-done{opacity:.6;}
+.miss-done{opacity:0;transition:opacity .4s ease .3s;pointer-events:none;}
 .miss-ok{color:var(--primary);font-size:13px;font-weight:600;}
 /* ===== المكتبة العامة ===== */
 .catalog-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
@@ -856,7 +856,7 @@ function renderSidebar(){
     group.items.forEach(it=>{
       const active = ((NAV_PARENT[currentView]||currentView)===it.id) ? 'active' : '';
       const badge = it.id==='missing' ? missingBooks().length : 0;
-      html += `<a class="nav-item ${active}" onclick="navigate('${it.id}')">${ICONS[it.icon]}<span>${it.label}</span>${badge?`<em class="nav-badge soft">${badge}</em>`:''}</a>`;
+      html += `<a class="nav-item ${active}" onclick="navigate('${it.id}')">${ICONS[it.icon]}<span>${it.label}</span>${it.id==='missing'?`<em class="nav-badge soft" id="missing-badge" style="${badge?'':'display:none'}">${badge}</em>`:''}</a>`;
     });
   });
   if(isAdmin){
@@ -906,11 +906,16 @@ function normalizeNumInput(e){
   const v = clean(el.value); if(v===el.value) return;
   const pos = clean(el.value.slice(0, el.selectionStart ?? el.value.length)).length;
   el.value = v;
+  if(e.type==='input') el.dataset.needsChange = '1';
   if(document.activeElement===el) el.setSelectionRange(pos,pos);
 }
 // في مرحلة الالتقاط: يتحوّل الرقم قبل أن تقرأه أي دالة حفظ
 document.addEventListener('input', normalizeNumInput, true);
-document.addEventListener('change', normalizeNumInput, true);
+document.addEventListener('change', e=>{ if(e.target.dataset) delete e.target.dataset.needsChange; normalizeNumInput(e); }, true);
+// بعض المتصفحات (سفاري) لا تطلق change بعد تعديل القيمة برمجيًا: نطلقه عند مغادرة الخانة إن لم يحدث
+document.addEventListener('focusout', e=>{
+  if(e.target.dataset && e.target.dataset.needsChange) e.target.dispatchEvent(new Event('change', {bubbles:true}));
+}, true);
 
 // خانات التاريخ: المتصفح يرفض الأرقام العربية فيها، فعند كتابة أول رقم عربي نستلم الكتابة نصًا ثم نعيدها تاريخًا
 function dateFieldOrder(){ // نفس ترتيب المتصفح (يوم/شهر/سنة أو غيره)
@@ -1313,13 +1318,13 @@ function viewMissing(){
   </div>
   ${all.length===0 ? `<div class="card empty"><h3>كل كتبك بياناتها كاملة 🌿</h3></div>` : `
   <div class="chip-row" style="margin-bottom:14px">
-    <button class="chip ${missingFilter==='all'?'on':''}" onclick="missingFilter='all'; rerenderView()">الكل <span class="muted">${all.length}</span></button>
-    ${Object.entries(MISSING_FIELDS).map(([k,l])=>cnt(k)?`<button class="chip ${missingFilter===k?'on':''}" onclick="missingFilter='${k}'; rerenderView()">بلا ${l} <span class="muted">${cnt(k)}</span></button>`:'').join('')}
-    ${withSugg? `<button class="btn sm primary" style="margin-inline-start:auto" onclick="fillAllMissing()">كمّلي ${withSugg} من المكتبة العامة</button>`:''}
+    <button class="chip ${missingFilter==='all'?'on':''}" onclick="missingFilter='all'; rerenderView()">الكل <span class="muted" data-miss-count="all">${all.length}</span></button>
+    ${Object.entries(MISSING_FIELDS).map(([k,l])=>cnt(k)?`<button class="chip ${missingFilter===k?'on':''}" onclick="missingFilter='${k}'; rerenderView()">بلا ${l} <span class="muted" data-miss-count="${k}">${cnt(k)}</span></button>`:'').join('')}
+    ${withSugg? `<button class="btn sm primary" id="miss-fill" style="margin-inline-start:auto" onclick="fillAllMissing()">كمّلي ${withSugg} من المكتبة العامة</button>`:''}
   </div>
   <datalist id="miss-cats">${cats.map(c=>`<option value="${escapeHtml(c)}">`).join('')}</datalist>
   <div class="card">${list.map((b,i)=>missingRowHtml(b,i)).join('')}</div>`}
-  ${(DB.settings.skipMissing||[]).length? `<button class="btn sm ghost" style="margin-top:10px" onclick="DB.settings.skipMissing=[]; saveDB(); rerenderView()">إظهار الكتب المتجاهلة (${DB.settings.skipMissing.length})</button>`:''}`;
+  ${(DB.settings.skipMissing||[]).length? `<button class="btn sm ghost" style="margin-top:10px" onclick="DB.settings.skipMissing=[]; saveDB(); rerenderView(); refreshMissingBadge()">إظهار الكتب المتجاهلة (${DB.settings.skipMissing.length})</button>`:''}`;
 }
 function missingRowHtml(b, i){
   const miss = bookMissing(b), sug = missingSuggestion(b);
@@ -1339,21 +1344,56 @@ function missingRowHtml(b, i){
 function setMissingField(id, k, v){
   const b = getBook(id); if(!b) return;
   b[k] = k==='pages' ? String(+v||'') : v.trim();
-  saveDB();
-  if(!bookMissing(b).length){ const el=document.getElementById('miss-'+id); if(el){ el.classList.add('miss-done'); el.querySelector('.miss-inputs').innerHTML='<span class="miss-ok">✓ اكتملت بياناته</span>'; } }
+  saveDB(); refreshMissingCounts();
+  if(!bookMissing(b).length) removeMissingRow(id, true);
 }
+// الخانة المعبّأة تبقى للتصحيح ما دام المؤشر في الكتاب، وتُحدَّث البطاقة بعد مغادرته
+function settleMissingRow(id){
+  const el = document.getElementById('miss-'+id), b = getBook(id);
+  if(!el || !b || el.classList.contains('miss-done') || el.contains(document.activeElement)) return;
+  const miss = bookMissing(b);
+  if(!miss.length || (missingFilter!=='all' && !miss.includes(missingFilter))) return removeMissingRow(id, !miss.length);
+  if(el.querySelectorAll('.miss-inputs input').length!==miss.length){
+    const n = [...el.parentNode.children].indexOf(el);
+    el.outerHTML = missingRowHtml(b, n);
+  }
+}
+document.addEventListener('focusout', e=>{
+  const row = e.target.closest && e.target.closest('.miss-row');
+  if(row) setTimeout(()=>settleMissingRow(row.id.slice(5)), 150);
+});
+function removeMissingRow(id, complete){
+  const el = document.getElementById('miss-'+id); if(!el || el.classList.contains('miss-done')) return;
+  el.classList.add('miss-done');
+  if(complete) el.querySelector('.miss-inputs').innerHTML = '<span class="miss-ok">✓ اكتملت بياناته</span>';
+  el.querySelector('.miss-sugg')?.remove();
+  setTimeout(()=>{
+    if(!el.isConnected) return;
+    const list = el.parentNode; el.remove();
+    [...list.children].forEach((r,i)=>{ const n = r.querySelector('.num-tag'); if(n) n.textContent = i+1; });
+    if(!list.children.length){ if(!missingBooks().some(b=>bookMissing(b).includes(missingFilter))) missingFilter = 'all'; rerenderView(); }
+  }, 700);
+}
+function refreshMissingCounts(){
+  const all = missingBooks();
+  document.querySelectorAll('[data-miss-count]').forEach(el=>{ const k = el.dataset.missCount; el.textContent = k==='all' ? all.length : all.filter(b=>bookMissing(b).includes(k)).length; });
+  const s = document.getElementById('miss-fill'); if(s){ const n = all.filter(b=>missingSuggestion(b)).length; s.textContent = `كمّلي ${n} من المكتبة العامة`; s.style.display = n?'':'none'; }
+  refreshMissingBadge();
+}
+function refreshMissingBadge(){ const el = document.getElementById('missing-badge'); if(el){ const n = missingBooks().length; el.textContent = n; el.style.display = n?'':'none'; } }
 function applyMissingSuggestion(id){
   const b = getBook(id), s = b && missingSuggestion(b); if(!s) return;
   Object.entries(s).forEach(([k,v])=>b[k] = k==='pages'? String(v) : v);
-  saveDB(); rerenderView(); toast('كمّلتها من المكتبة العامة');
+  saveDB(); refreshMissingCounts();
+  if(bookMissing(b).length) settleMissingRow(id); else removeMissingRow(id, true);
 }
 function fillAllMissing(){
   let n=0; missingBooks().forEach(b=>{ const s=missingSuggestion(b); if(s){ Object.entries(s).forEach(([k,v])=>b[k]= k==='pages'?String(v):v); n++; } });
-  saveDB(); rerenderView(); toast(`كمّلتُ ${n} كتاب من المكتبة العامة`);
+  saveDB(); rerenderView(); refreshMissingBadge(); toast(`كمّلتُ ${n} كتاب من المكتبة العامة`);
 }
 function skipMissing(id){
   DB.settings.skipMissing = [...new Set([...(DB.settings.skipMissing||[]), id])];
-  saveDB(); rerenderView();
+  saveDB(); rerenderView(); refreshMissingBadge();
 }
 
 // ============ العضويات والإشراف: الحسابات تحتاج موافقة المشرفة ============
