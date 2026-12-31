@@ -408,6 +408,8 @@ input,select,textarea{font-family:inherit;font-size:14px;}
 .chips-wrap{display:flex;flex-wrap:wrap;gap:6px;}
 .chip-book{font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;}
 .chip-book.plain{cursor:default;}
+.chip-book.five::before{content:'★';color:var(--gold);margin-inline-end:4px;}
+.chip-x{border:0;background:none;color:var(--ink-faint);font:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline;padding:4px;}
 .chip-book:hover{border-color:var(--primary);}
 .ym-row{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--border);}
 .ym-m{flex:none;width:64px;font-weight:600;font-size:13px;padding-top:4px;}
@@ -659,6 +661,7 @@ const ICONS = {
   globe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>`,
   garden: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 21V10"/><path d="M12 10c0-4 -3-7-7-7 0 4 3 7 7 7Z"/><path d="M12 10c0-4 3-7 7-7 0 4 -3 7-7 7Z"/><circle cx="12" cy="20.5" r="1.2" fill="currentColor" stroke="none"/></svg>`,
   dashboard: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>`,
+  person: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>`,
   library: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h4v16H4z"/><path d="M10 4h4v16h-4z"/><path d="M15.5 4.6l4 15.4-3.9 1-4-15.4z"/></svg>`,
   log: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19V5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M9 11h6M9 15h6M9 7h3"/></svg>`,
   cabinet: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="2.5" width="16" height="19" rx="1.5"/><path d="M4 9h16M4 15h16M12 2.5v19"/><path d="M6 21.5v1M18 21.5v1"/></svg>`,
@@ -690,6 +693,7 @@ const NAV = [
   ]},
   {group:'المكتبة', items:[
     {id:'library', label:'فهرس المكتبة', icon:'library'},
+    {id:'authors', label:'المؤلفون', icon:'person'},
     {id:'shelves', label:'دواليبي', icon:'cabinet'},
     {id:'catalog', label:'المكتبة العامة', icon:'globe'},
     {id:'wishlist', label:'كتب أوّد شراءها', icon:'wishlist'},
@@ -707,7 +711,7 @@ const NAV = [
   ]},
 ];
 
-const NAV_PARENT = {book:'library', author:'library', cabinet:'shelves'};
+const NAV_PARENT = {book:'library', author:'authors', cabinet:'shelves'};
 const BOTTOM_NAV = [
   {id:'dashboard', label:'الرئيسية', icon:'dashboard'},
   {id:'garden', label:'بستاني', icon:'garden'},
@@ -1184,9 +1188,9 @@ function viewCatalog(){
   if(catalogState!=='ready' && catalogState!=='loading') loadCatalog();
   const all = CATALOG || [];
   const q = normTitle(catalogQuery);
-  const cats = {}; all.forEach(c=>{ if(c.category) cats[c.category]=(cats[c.category]||0)+1; });
+  const cats = {}; all.forEach(c=>{ const k = catCanon(c.category); if(k) cats[k]=(cats[k]||0)+1; });
   const catList = Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,14);
-  let list = all.filter(c=>(!catalogCat || c.category===catalogCat) && (!q || normTitle(c.title+' '+(c.author||'')).includes(q)));
+  let list = all.filter(c=>(!catalogCat || catCanon(c.category)===catalogCat) && (!q || normTitle(c.title+' '+(c.author||'')).includes(q)));
   list.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   const shown = list.slice(0, catalogLimit);
   const mineN = all.filter(c=>catalogInMine(c)).length;
@@ -1234,7 +1238,7 @@ function catalogListHtml(shown, total){
 }
 function rerenderCatalogList(){
   const all = CATALOG||[], q = normTitle(catalogQuery);
-  const list = all.filter(c=>(!catalogCat || c.category===catalogCat) && (!q || normTitle(c.title+' '+(c.author||'')).includes(q))).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const list = all.filter(c=>(!catalogCat || catCanon(c.category)===catalogCat) && (!q || normTitle(c.title+' '+(c.author||'')).includes(q))).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   const el = document.getElementById('catalog-list'); if(el) el.innerHTML = catalogListHtml(list.slice(0,catalogLimit), list.length);
 }
 function openCatalogAdd(cid){
@@ -1308,7 +1312,7 @@ function viewMissing(){
   const all = missingBooks();
   const cnt = k => all.filter(b=>bookMissing(b).includes(k)).length;
   const list = missingFilter==='all' ? all : all.filter(b=>bookMissing(b).includes(missingFilter));
-  const cats = [...new Set(DB.books.map(b=>b.category).filter(Boolean))].sort();
+  const cats = [...new Set(DB.books.map(b=>catCanon(b.category)).filter(Boolean))].sort();
   const withSugg = all.filter(b=>missingSuggestion(b)).length;
   return `
   <div class="page-head">
@@ -1496,32 +1500,133 @@ function authorTokens(name){
   authorTokCache.set(name, out); return out;
 }
 const sameWord = (a,b) => a===b || (a.length>=5 && b.length>=5 && dice(a,b)>=.8);
-// نفس المؤلف: الاسم الأول والأخير متطابقان، وما بينهما في الأقصر موجود في الأطول
-function sameAuthorName(a, b){
-  a = String(a||'').trim(); b = String(b||'').trim();
-  if(!a || !b) return false;
-  if(a===b) return true;
-  const x = authorTokens(a), y = authorTokens(b);
-  if(x.length && x.join(' ')===y.join(' ')) return true;
-  if(!isRealAuthor(a) || !isRealAuthor(b) || x.length<2 || y.length<2) return false;
-  if(!sameWord(x[0],y[0]) || !sameWord(x[x.length-1],y[y.length-1])) return false;
-  const [sh,lg] = x.length<=y.length ? [x,y] : [y,x];
-  return sh.every(w=>lg.some(z=>sameWord(w,z)));
+const nameKey = n => authorTokens(n).join(' ');
+const COMMON_NAMES = new Set(authorTokens('محمد أحمد محمود حامد علي حسن حسين إبراهيم إسماعيل يوسف يعقوب إسحاق موسى عيسى عمر عثمان خالد سعد سعيد سعود فهد فيصل سلطان سلمان سليمان صالح ناصر ماجد مجدي منصور مصطفى طارق عادل عبدالله عبدالرحمن عبدالعزيز عبدالوهاب عبدالرزاق عبدالمحسن عبدالملك عبدالكريم سارة مريم نورة فاطمة منيرة هاشم راشد مشعل زكي كامل جابر سالم سليم حمد حمود بدر نايف تركي بندر'));
+// أسماء مشهورة لا تتشابه حروفها أو يشيع الخطأ في كتابتها
+const AUTHOR_ALIASES = new Map([
+  ['ابن قيم الجوزية','ابن القيم'],['عبد الله بن المقفع','ابن المقفع'],['عبد الرحمن بن خلدون','ابن خلدون','عبد الرحمن محمد ابن خلدون'],
+  ['أجاثا كريستي','agatha christie','agtha christie'],['ج. ك. رولينج','جي كي رولينج','J. K. Rowling','JK Rowling'],
+  ['لويزا ماي ألكوت','لويزا ألكوت','لويزا الكونت'],['هال إلرود','هال إلورد'],['جريج ماكيون','جرج ماكون','جريج ماكون'],
+  ['باولو كويلو','Paulo Coelho'],['دان براون','Dan Brown'],['خالد حسيني','Khaled Hosseini'],['جورج أورويل','George Orwell'],
+].flatMap(g=>g.map(n=>[nameKey(n), g[0]])));
+// حرف واحد زائد أو ناقص أو مختلف، أو حرفان متبادلان
+function oneEdit(a, b){
+  if(a===b) return true; if(Math.abs(a.length-b.length)>1) return false;
+  let i=0; while(i<a.length && a[i]===b[i]) i++;
+  const x=a.slice(i), y=b.slice(i);
+  return x.slice(1)===y.slice(1) || x===y.slice(1) || x.slice(1)===y || (x[0]===y[1] && x[1]===y[0] && x.slice(2)===y.slice(2));
 }
-// اسم قريب لا نجزم به (مثل «كويلو» و«باولو كويلو»): يُعرض على المستخدمة لتقرر
-function maybeSameAuthor(a, b){
-  if(!isRealAuthor(a) || !isRealAuthor(b) || sameAuthorName(a,b)) return false;
-  const x = authorTokens(a), y = authorTokens(b); if(!x.length || !y.length) return false;
-  return sameWord(x[x.length-1], y[y.length-1]) && (x.length===1 || y.length===1 || dice(x[0],y[0])>=.6);
+const subsetName = (sh, lg) => sh.every(w=>lg.some(z=>sameWord(w,z)));
+// مؤكد: الأول والأخير متطابقان وما بينهما داخل الأطول (الثنائي = الثلاثي)، أو اسم أجنبي بفرق حرف
+function strongName(x, y){
+  if(x.length<2 || y.length<2) return false;
+  const a=x[0], b=y[0], l=x[x.length-1], m=y[y.length-1], [sh,lg] = x.length<=y.length ? [x,y] : [y,x];
+  if(sameWord(a,b) && sameWord(l,m)) return subsetName(sh,lg);
+  if(COMMON_NAMES.has(a) || COMMON_NAMES.has(b) || x.length!==y.length) return false;
+  const first = sameWord(a,b) || (Math.min(a.length,b.length)>=4 && oneEdit(a,b)), last = sameWord(l,m) || (Math.min(l.length,m.length)>=5 && oneEdit(l,m));
+  return first && last && x.slice(1,-1).every((w,i)=>sameWord(w,y[i+1]));
 }
-// اسم موحّد لكل مؤلف: الأكثر استعمالًا، ثم الأطول
-function canonicalAuthors(names){
-  const cnt = [...countBy(names.filter(Boolean), x=>x)].sort((a,b)=>b[1]-a[1] || b[0].length-a[0].length), reps = [], map = new Map();
-  cnt.forEach(([n])=>{ const r = reps.find(x=>sameAuthorName(x,n)); if(r) map.set(n,r); else { reps.push(n); map.set(n,n); } });
-  return map;
+// ناقص: لقب وحده، أو أول اسمين من ثلاثة. يُعتمد فقط إذا كان له صاحب واحد
+function partialName(sh, lg){
+  if(sh.length>=lg.length) return false;
+  const last = sh[sh.length-1]; if(COMMON_NAMES.has(last)) return false;
+  if(sh.length===1) return last.length>=3 && sameWord(last, lg[lg.length-1]);
+  return subsetName(sh,lg) && (sameWord(sh[0],lg[0]) || sameWord(last,lg[lg.length-1]));
 }
+const pairKey = (a,b) => [a,b].sort().join('|');
+let authorIdx = null, authorIdxFresh = false;
+// يجمع كل كتابات الاسم الواحد في مجموعة، من كتبك وسجلك والمكتبة العامة
+function authorIndex(){
+  if(authorIdx && authorIdxFresh) return authorIdx;
+  const cnt = new Map(), add = (n,w)=>{ n = String(n||'').trim(); if(n) cnt.set(n,(cnt.get(n)||0)+w); };
+  DB.books.forEach(b=>add(b.author,1)); DB.readings.forEach(r=>{ if(!r.bookId) add(r.manualAuthor,1); }); (CATALOG||[]).forEach(c=>add(c.author,.01));
+  const same = DB.settings.authorSame||[], diff = new Set(DB.settings.authorDiff||[]);
+  const sig = [...cnt.keys()].join('\n')+'#'+same.join(';')+'#'+[...diff].join(';');
+  authorIdxFresh = true; setTimeout(()=>{ authorIdxFresh = false; }, 0);
+  if(authorIdx && authorIdx.sig===sig) return authorIdx;
+  const nodes = new Map();
+  cnt.forEach((c,n)=>{ const k = nameKey(n) || n; if(!nodes.has(k)) nodes.set(k,{k, tok:authorTokens(n), real:isRealAuthor(n), names:[], c:0}); const o=nodes.get(k); o.names.push(n); o.c+=c; });
+  const groups = [], ok = (g,o)=>g.every(m=>!diff.has(pairKey(m.k,o.k))), al = k=>{ const a = AUTHOR_ALIASES.get(k); return a ? nameKey(a) : k; };
+  [...nodes.values()].sort((a,b)=>b.tok.length-a.tok.length || b.c-a.c || (a.k<b.k?-1:1)).forEach(o=>{
+    if(o.real && o.tok.length){
+      const cand = groups.filter(g=>g[0].real && ok(g,o));
+      let hit = cand.filter(g=>g.some(m=>al(m.k)===al(o.k)));
+      if(!hit.length) hit = cand.filter(g=>g.some(m=>strongName(m.tok,o.tok)));
+      if(!hit.length) hit = cand.filter(g=>g.some(m=>partialName(o.tok,m.tok)));
+      if(hit.length===1) return hit[0].push(o);
+    }
+    groups.push([o]);
+  });
+  same.forEach(p=>{ const [a,b] = p.split('|'), ga = groups.find(g=>g.some(m=>m.k===a)), gb = groups.find(g=>g.some(m=>m.k===b)); if(ga && gb && ga!==gb){ ga.push(...gb); groups.splice(groups.indexOf(gb),1); } });
+  const map = new Map();
+  const out = groups.map(g=>{
+    const names = g.flatMap(m=>m.names), full = names.filter(n=>authorTokens(n).length>1 && !/[a-z]/i.test(n));
+    const known = g.map(m=>AUTHOR_ALIASES.get(m.k)).find(Boolean);
+    const name = known || (full.length?full:names).slice().sort((a,b)=>cnt.get(b)-cnt.get(a) || b.length-a.length)[0];
+    if(!names.includes(name)) names.push(name);
+    names.forEach(n=>map.set(n,name));
+    return {name, names, nodes:g};
+  });
+  return authorIdx = {sig, map, groups:out};
+}
+const authorCanon = n => { n = String(n||'').trim(); return authorIndex().map.get(n) || n; };
+function sameAuthorName(a, b){ return !!(a && b) && authorCanon(a)===authorCanon(b); }
+// أسماء متقاربة لا نجزم بها: تُعرض لتقرري
+function maybeSameGroups(g, h){
+  const diff = new Set(DB.settings.authorDiff||[]);
+  return g!==h && !g.nodes.some(a=>h.nodes.some(b=>diff.has(pairKey(a.k,b.k)))) && g.nodes.some(a=>h.nodes.some(b=>{
+    if(!a.real || !b.real) return false;
+    const x=a.tok, y=b.tok, [sh,lg] = x.length<=y.length ? [x,y] : [y,x]; if(!sh.length) return false;
+    const f=sh[0], l=sh[sh.length-1], f2=lg[0], l2=lg[lg.length-1];
+    if(sh.length===1) return sameWord(l,l2);
+    return (subsetName(sh,lg) && (sameWord(f,f2) || sameWord(l,l2))) || (sameWord(l,l2) && dice(f,f2)>=.6) || (sameWord(f,f2) && Math.min(l.length,l2.length)>=5 && oneEdit(l,l2));
+  }));
+}
+function linkAuthors(a, b){
+  const G = authorIndex().groups, ga = G.find(g=>g.names.includes(a)), gb = G.find(g=>g.names.includes(b)); if(!ga || !gb || ga===gb) return;
+  const between = new Set(ga.nodes.flatMap(x=>gb.nodes.map(y=>pairKey(x.k,y.k))));
+  DB.settings.authorDiff = (DB.settings.authorDiff||[]).filter(k=>!between.has(k));
+  DB.settings.authorSame = [...(DB.settings.authorSame||[]), pairKey(ga.nodes[0].k, gb.nodes[0].k)];
+  authorsChanged('صارا مؤلفًا واحدًا');
+}
+function separateAuthors(a, b){
+  const G = authorIndex().groups, ga = G.find(g=>g.names.includes(a)), gb = G.find(g=>g.names.includes(b)); if(!ga || !gb) return;
+  let pairs;
+  if(ga===gb){ const n = ga.nodes.find(x=>x.names.includes(a)); pairs = ga.nodes.filter(x=>x!==n).map(x=>pairKey(n.k,x.k)); }
+  else pairs = ga.nodes.flatMap(x=>gb.nodes.map(y=>pairKey(x.k,y.k)));
+  DB.settings.authorSame = (DB.settings.authorSame||[]).filter(k=>!pairs.includes(k));
+  DB.settings.authorDiff = [...new Set([...(DB.settings.authorDiff||[]), ...pairs])];
+  authorsChanged('تمام، كل واحد لحاله');
+}
+function authorsChanged(msg){ authorIdxFresh = false; saveDB(); rerenderView(); toast(msg); }
 function authorLink(name, cls){
-  return name ? `<span class="${cls||'link-like'}" data-author="${escapeHtml(name)}" onclick="event.stopPropagation(); openAuthor(this.dataset.author)" title="كل كتب هذا المؤلف">${escapeHtml(name)}</span>` : '';
+  if(!name) return ''; name = authorCanon(name);
+  return `<span class="${cls||'link-like'}" data-author="${escapeHtml(name)}" onclick="event.stopPropagation(); openAuthor(this.dataset.author)" title="كل كتب هذا المؤلف">${escapeHtml(name)}</span>`;
+}
+const askSameHtml = (a, b) => `<div class="list-item" style="flex-wrap:wrap">
+  <div style="flex:1;min-width:180px">${authorLink(a)} <span class="muted">و</span> ${authorLink(b)}</div>
+  <button class="btn sm primary" data-a="${escapeHtml(a)}" data-b="${escapeHtml(b)}" onclick="linkAuthors(this.dataset.a, this.dataset.b)">نفس المؤلف</button>
+  <button class="btn sm ghost" data-a="${escapeHtml(a)}" data-b="${escapeHtml(b)}" onclick="separateAuthors(this.dataset.a, this.dataset.b)">مختلفين</button></div>`;
+const spellingsHtml = g => { const seen = new Set(); return g.nodes.length<2 ? '' : g.nodes.map(m=>{ const n = m.names[0]; if(m.names.includes(g.name) || seen.has(n)) return ''; seen.add(n);
+  return `<span class="chip-book plain">${escapeHtml(n)} <button class="chip-x" title="ليس نفس المؤلف" aria-label="فصل ${escapeHtml(n)}" data-a="${escapeHtml(n)}" data-b="${escapeHtml(g.name)}" onclick="event.stopPropagation(); separateAuthors(this.dataset.a, this.dataset.b)">افصلي</button></span>`; }).join(''); };
+let authorsQuery = '';
+function viewAuthors(){
+  const cnt = countBy(DB.books.filter(b=>b.author), b=>authorCanon(b.author));
+  DB.readings.forEach(r=>{ if(!getBook(r.bookId) && r.manualAuthor){ const n = authorCanon(r.manualAuthor); cnt.set(n,(cnt.get(n)||0)+1); } });
+  const mine = authorIndex().groups.filter(g=>cnt.has(g.name)).sort((a,b)=>cnt.get(b.name)-cnt.get(a.name) || a.name.localeCompare(b.name,'ar'));
+  const ask = []; mine.forEach((g,i)=>mine.slice(i+1).forEach(h=>{ if(maybeSameGroups(g,h)) ask.push([g.name,h.name]); }));
+  const merged = mine.filter(g=>g.nodes.length>1), q = normTitle(authorsQuery), list = q ? mine.filter(g=>g.names.some(n=>normTitle(n).includes(q))) : mine;
+  return `
+  <div class="page-head"><div class="eyebrow">المكتبة</div><h1>المؤلفون</h1><p>${fmtN(mine.length)} مؤلف. الاسم المكتوب بأكثر من شكل يُحسب مؤلفًا واحدًا في كل الموقع.</p></div>
+  ${ask.length? `<div class="card" style="margin-bottom:14px"><h3>هل هم نفس المؤلف؟ (${fmtN(ask.length)})</h3>${ask.map(p=>askSameHtml(...p)).join('')}</div>`:''}
+  ${merged.length? `<details class="card" style="margin-bottom:14px"><summary><b>أسماء دُمجت</b> <span class="badge">${fmtN(merged.length)}</span> <span class="muted" style="font-size:12.5px">— راجعيها وافصلي الغلط</span></summary>
+    ${merged.map(g=>`<div class="list-item" style="flex-wrap:wrap"><div style="min-width:140px">${authorLink(g.name)}</div><div class="chips-wrap" style="flex:1">${spellingsHtml(g)}</div></div>`).join('')}</details>`:''}
+  <input class="search-input" style="max-width:100%;margin-bottom:12px" placeholder="ابحثي عن مؤلف..." value="${escapeHtml(authorsQuery)}" oninput="authorsQuery=this.value; document.getElementById('authors-list').innerHTML=authorsListHtml()">
+  <div class="card" id="authors-list">${authorsListHtml(list, cnt)}</div>`;
+}
+function authorsListHtml(list, cnt){
+  if(!list){ const d = document.createElement('div'); d.innerHTML = viewAuthors(); return d.querySelector('#authors-list').innerHTML; }
+  return list.map((g,i)=>`<div class="list-item" style="cursor:pointer" data-n="${escapeHtml(g.name)}" onclick="openAuthor(this.dataset.n)">${numTag(i)}<div class="li-title" style="flex:1;min-width:0">${escapeHtml(g.name)}</div><span class="li-sub">${fmtN(cnt.get(g.name))} كتاب</span></div>`).join('') || '<p class="muted">لا يوجد مؤلف بهذا الاسم.</p>';
 }
 let authorBack = null;
 function openAuthor(name){
@@ -1529,13 +1634,16 @@ function openAuthor(name){
   navigate('author', name);
 }
 function viewAuthor(name){
+  name = authorCanon(name);
+  const group = authorIndex().groups.find(g=>g.name===name);
   const books = DB.books.filter(b=>sameAuthorName(b.author, name)).sort((a,b)=>(a.title||'').localeCompare(b.title||'','ar'));
   const manual = DB.readings.filter(r=>!getBook(r.bookId) && r.manualTitle && sameAuthorName(r.manualAuthor, name));
   const isRead = b => b.status==='قرأته' || bookReadings(b.id).some(r=>r.endDate);
   const rated = books.map(b=>bookBestRating(b)).concat(manual.map(r=>Number(r.rating)||0)).filter(Boolean);
   const pages = books.filter(isRead).reduce((s,b)=>s+(Number(b.pages)||0),0);
-  const spell = [...new Set(books.map(b=>b.author.trim()))].filter(n=>n!==name);
-  const near = [...countBy(DB.books.filter(b=>maybeSameAuthor(b.author||'', name)), b=>b.author.trim())];
+  const spell = group ? spellingsHtml(group) : '';
+  const mineNames = new Set(DB.books.map(b=>authorCanon(b.author)));
+  const near = group ? authorIndex().groups.filter(h=>mineNames.has(h.name) && maybeSameGroups(group,h)) : [];
   const more = (CATALOG||[]).filter(c=>sameAuthorName(c.author, name) && !catalogInMine(c));
   const back = authorBack || {view:'library', param:null};
   return `
@@ -1543,7 +1651,7 @@ function viewAuthor(name){
   <div class="page-head">
     <div class="eyebrow">المؤلف</div>
     <h1>${escapeHtml(name)}</h1>
-    ${spell.length? `<p>ومكتوب عندك أيضًا: ${spell.map(escapeHtml).join('، ')}</p>`:''}
+    ${spell? `<div class="chips-wrap" style="margin-top:8px"><span class="muted" style="font-size:13px">ومكتوب أيضًا:</span>${spell}</div>`:''}
   </div>
   <div class="grid cols-4" style="margin-bottom:16px">
     <div class="card stat-card"><div class="stat-num">${fmtN(books.length+manual.length)}</div><div class="stat-label">كتاب عندك</div></div>
@@ -1551,9 +1659,7 @@ function viewAuthor(name){
     <div class="card stat-card"><div class="stat-num">${fmtN(pages)}</div><div class="stat-label">صفحة مقروءة</div></div>
     <div class="card stat-card"><div class="stat-num">${rated.length? fmt1(rated.reduce((a,b)=>a+b,0)/rated.length) : '—'}</div><div class="stat-label">متوسط تقييمك</div></div>
   </div>
-  ${near.length? `<div class="card" style="margin-bottom:14px"><h3>هل هؤلاء نفس المؤلف؟</h3>${near.map(([n,c])=>`<div class="list-item">
-      <div style="flex:1;min-width:0">${authorLink(n)} <span class="li-sub">${fmtN(c)} كتاب</span></div>
-      <button class="btn sm" data-from="${escapeHtml(n)}" data-to="${escapeHtml(name)}" onclick="unifyAuthor(this.dataset.from, this.dataset.to)">نعم، وحّدي الاسم</button></div>`).join('')}</div>`:''}
+  ${near.length? `<div class="card" style="margin-bottom:14px"><h3>هل هو نفس المؤلف؟</h3>${near.map(h=>askSameHtml(name, h.name)).join('')}</div>`:''}
   <div class="card"><h3>كتبه عندك</h3>
     ${books.length+manual.length===0? `<p class="muted">لا كتب لهذا المؤلف عندك.</p>`:''}
     ${books.map((b,i)=>`<div class="list-item" style="cursor:pointer" onclick="navigate('book','${b.id}')">${numTag(i)}
@@ -1565,13 +1671,6 @@ function viewAuthor(name){
   ${more.length? `<div class="card" style="margin-top:14px"><h3>له في المكتبة العامة</h3>${more.map((c,i)=>`<div class="list-item">${numTag(i)}
       <div style="flex:1;min-width:0"><div class="li-title">${escapeHtml(c.title)}</div><div class="li-sub">${escapeHtml(c.category||'')}</div></div>
       <button class="btn sm primary" onclick="openCatalogAdd('${c.id}')">${ICONS.plus} أضيفي</button></div>`).join('')}</div>`:''}`;
-}
-function unifyAuthor(from, to){
-  if(!confirm(`تغيير اسم المؤلف «${from}» إلى «${to}» في كل كتبك؟`)) return;
-  DB.books.forEach(b=>{ if((b.author||'').trim()===from) b.author = to; });
-  DB.readings.forEach(r=>{ if((r.manualAuthor||'').trim()===from) r.manualAuthor = to; });
-  DB.quotes.forEach(q=>{ if((q.author||'').trim()===from) q.author = to; });
-  saveDB(); rerenderView(); toast('توحّد اسم المؤلف');
 }
 
 // ============ توزيع العروض ============
@@ -1586,6 +1685,7 @@ function renderView(){
     case 'catalog': return viewCatalog();
     case 'missing': return viewMissing();
     case 'author': return viewAuthor(currentParam);
+    case 'authors': return viewAuthors();
     case 'admin': return viewAdmin();
     case 'reread': return viewRereadList();
     case 'book': return viewBook(currentParam);
@@ -1623,9 +1723,10 @@ function readingRecords(){
       pages: Number(b?.pages)||0, rating: Number(r.rating)||0, end: r.endDate, start,
       days: start ? toDay(r.endDate)-toDay(start)+1 : 0, medium: r.medium||'غير محدد', reread: !!r.reread, id: r.id };
   }).filter(Boolean);
-  const canon = canonicalAuthors(recs.map(x=>x.author));
-  recs.forEach(x=>{ if(x.author) x.author = canon.get(x.author); });
-  return recs;
+  recs.forEach(x=>{ if(x.author) x.author = authorCanon(x.author); });
+  // القراءة نفسها مسجّلة مرتين (نفس الكتاب ونفس يوم الانتهاء) تُحسب مرة
+  const seen = new Set();
+  return recs.filter(x=>{ const k = normTitle(x.title)+'|'+volumeKey(x.title)+'|'+x.end; if(seen.has(k)) return false; seen.add(k); return true; });
 }
 function yearsWithData(){ return [...new Set(readingRecords().map(x=>x.end.slice(0,4)))].sort(); }
 function yearElapsed(year){
@@ -1747,24 +1848,20 @@ function deltaHtml(cur, prev, unit){
 function bookLink(x){ return x.b ? `<a class="link-like" onclick="navigate('book','${x.b.id}')">${escapeHtml(x.title)}</a>` : escapeHtml(x.title); }
 
 // جمل تحليلية مستخرجة من البيانات
-function insightsFor(s, prev){
-  const out = [];
-  if(!s.n) return out;
-  if(s.bestMonth && s.bestMonth.books>1) out.push(`أغزر أشهركِ <b>${AR_MONTHS[s.bestMonth.i]}</b>: ${fmtN(s.bestMonth.books)} كتب و${fmtN(s.bestMonth.pages)} صفحة.`);
-  if(s.timedN) out.push(`تنهين الكتاب عادةً في <b>${fmt1(s.medianDays)}</b> يوم (الوسيط)، و${fmtN(s.oneDay)} كتاب أنهيتِه في يوم واحد.`);
-  if(s.fastest) out.push(`أسرع قراءة: ${bookLink(s.fastest)} — ${fmtN(s.fastest.pages)} صفحة في ${fmtN(s.fastest.days)} يوم (${fmtN(s.fastest.pace)} صفحة/يوم).`);
-  if(s.slowest && s.slowest.days>14) out.push(`أطول رفقة: ${bookLink(s.slowest)} بقي معكِ ${fmtN(s.slowest.days)} يومًا.`);
-  if(s.favCat) out.push(`أعلى تقييم عندكِ لتصنيف <b>${escapeHtml(s.favCat.cat)}</b> (${fmt1(s.favCat.avgRating)} من 5 في ${fmtN(s.favCat.n)} كتب).`);
-  if(s.cats[0]) out.push(`<b>${escapeHtml(s.cats[0].cat)}</b> أكثر ما قرأتِ: ${Math.round(s.cats[0].n/s.n*100)}% من كتبكِ.`);
-  if(s.authors[0] && s.authors[0].n>1) out.push(`أكثر مؤلف رافقكِ: <b>${authorLink(s.authors[0].a)}</b> بـ${fmtN(s.authors[0].n)} كتب.`);
-  if(s.year && s.hasHistory && s.newAuthors) out.push(`تعرّفتِ على <b>${fmtN(s.newAuthors)}</b> مؤلفًا جديدًا لم تقرئي لهم من قبل.`);
+// سطور لا تظهر أرقامها في بطاقات الصفحة ورسومها
+function insightsFor(s, page){
+  const out = []; if(!s.n) return out;
+  if(s.oneDay) out.push(`<b>${fmtN(s.oneDay)}</b> كتاب بدأتِه وأنهيتِه في اليوم نفسه.`);
+  const again = s.authors.filter(a=>a.n>1);
+  if(again.length) out.push(`عدتِ إلى <b>${fmtN(again.length)}</b> مؤلفًا أكثر من مرة، وكتبهم ${Math.round(again.reduce((t,a)=>t+a.n,0)/s.n*100)}% من قراءاتك.`);
+  const byLen = s.recs.filter(x=>x.pages && x.rating), lng = byLen.filter(x=>x.pages>=300), sht = byLen.filter(x=>x.pages<200);
+  if(lng.length>2 && sht.length>2){ const l = avg(lng.map(x=>x.rating)), h = avg(sht.map(x=>x.rating)); if(Math.abs(l-h)>=.25) out.push(`الكتب ${l>h?'الطويلة':'القصيرة'} تعجبك أكثر: ★${fmt1(Math.max(l,h))} مقابل ★${fmt1(Math.min(l,h))} للكتب ${l>h?'القصيرة':'الطويلة'}.`); }
+  const sorted = s.recs.map(x=>x.pages).filter(Boolean).sort((a,b)=>b-a); let sum=0, k=0; while(k<sorted.length && sum<s.pages/2) sum+=sorted[k++];
+  if(sorted.length>=10) out.push(`نصف صفحاتك جاءت من <b>${fmtN(k)}</b> كتابًا فقط.`);
+  if(page==='dash') { if(s.favCat) out.push(`أعلى تقييم عندكِ لتصنيف <b>${escapeHtml(s.favCat.cat)}</b> (${fmt1(s.favCat.avgRating)} من 5).`); return out; }
   if(s.longestGap && s.longestGap.days>7) out.push(`أطول فترة بلا إنهاء كتاب: ${fmtN(s.longestGap.days)} يومًا (بين ${arDate(s.longestGap.from.end)} و${arDate(s.longestGap.to.end)}).`);
-  if(s.bestWeek>2) out.push(`أقوى أسبوع: ${fmtN(s.bestWeek)} كتب في سبعة أيام بدءًا من ${arDate(s.bestWeekStart)}.`);
   if(s.maxConcurrent>1) out.push(`وصلتِ إلى ${fmtN(s.maxConcurrent)} كتب تقرئينها في الوقت نفسه.`);
   const dmax = Math.max(...s.byDow); if(dmax>2) out.push(`يوم <b>${AR_DAYS[s.byDow.indexOf(dmax)]}</b> أكثر يوم تنهين فيه كتبكِ.`);
-  if(s.mediums[0] && s.mediums.length>1) out.push(`${Math.round(s.mediums[0].n/s.n*100)}% من قراءتكِ كانت <b>${escapeHtml(s.mediums[0].m)}</b>.`);
-  if(prev && prev.n) out.push(`مقارنة بـ${+s.year-1}: ${s.n>=prev.n?'زادت':'قلّت'} كتبكِ ${fmtN(Math.abs(s.n-prev.n))} و${s.pages>=prev.pages?'زادت':'قلّت'} صفحاتكِ ${fmtN(Math.abs(s.pages-prev.pages))}.`);
-  if(s.projection) out.push(`بإيقاعكِ الحالي ستصلين إلى قرابة <b>${fmtN(s.projection)}</b> كتابًا بنهاية ${s.year}.`);
   return out;
 }
 
@@ -1778,7 +1875,7 @@ function dashboardDataHtml(){
   const year = dashYear==='all' ? null : dashYear;
   const s = statsFor(year), prev = year && years.includes(String(+year-1)) ? statsFor(String(+year-1)) : null;
   const lib = libraryStats();
-  const ins = insightsFor(s, prev);
+  const ins = insightsFor(s, 'dash');
   const timeChart = year
     ? vbarsHtml(s.months.map((m,i)=>({label:AR_MONTHS_SHORT[i], value:m.books, hl: s.bestMonth && i===s.bestMonth.i, tip:`${AR_MONTHS[i]}: ${fmtN(m.books)} كتاب · ${fmtN(m.pages)} صفحة`})), {aria:'الكتب لكل شهر'})
     : vbarsHtml(years.map(y=>{ const st=statsFor(y); return {label:y, value:st.n, tip:`${y}: ${fmtN(st.n)} كتاب · ${fmtN(st.pages)} صفحة`}; }), {aria:'الكتب لكل سنة'});
@@ -1846,7 +1943,7 @@ const GOAL_TYPES = {
   books:    {label:'عدد الكتب',                 unit:'كتاب',  calc:s=>s.n},
   pages:    {label:'عدد الصفحات',               unit:'صفحة',  calc:s=>s.pages},
   owned:    {label:'من كتب مكتبتي غير المقروءة', unit:'كتاب',  calc:s=>s.fromOwned, hint:'كتب تملكينها ولم تقرئيها قبل هذه السنة'},
-  category: {label:'كتب من تصنيف معيّن',         unit:'كتاب',  needsCat:true, calc:(s,g)=>s.recs.filter(x=>x.cat===g.cat).length},
+  category: {label:'كتب من تصنيف معيّن',         unit:'كتاب',  needsCat:true, calc:(s,g)=>s.recs.filter(x=>x.cat===catCanon(g.cat)).length},
   newAuthors:{label:'مؤلفون جدد عليّ',          unit:'مؤلف',  calc:s=>s.newAuthors},
   authors:  {label:'مؤلفون مختلفون',             unit:'مؤلف',  calc:s=>s.distinctAuthors},
   long:     {label:'كتب طويلة، 400 صفحة فأكثر', unit:'كتاب',  calc:s=>s.longBooks},
@@ -1965,23 +2062,6 @@ function viewDashboard(){
   const totalRead = finishedBookIdsArr.length;
   const totalPages = finishedBookIdsArr.reduce((sum,id)=>{ const b=getBook(id); return sum + (b && b.pages ? Number(b.pages) : 0); },0);
 
-  // توزيع حسب التصنيف
-  const catCount = {};
-  finishedBookIdsArr.forEach(id=>{ const b=getBook(id); if(b && b.category){ catCount[b.category]=(catCount[b.category]||0)+1; } });
-  const catList = Object.entries(catCount).sort((a,b)=>b[1]-a[1]).slice(0,6);
-
-  // أكثر المؤلفين
-  const authorCount = {};
-  finishedBookIdsArr.forEach(id=>{
-    if(String(id).startsWith('m:')){
-      const r = DB.readings.find(x=>x.id===id.slice(2));
-      if(r && r.manualAuthor) authorCount[r.manualAuthor]=(authorCount[r.manualAuthor]||0)+1;
-      return;
-    }
-    const b=getBook(id); if(b && b.author){ authorCount[b.author]=(authorCount[b.author]||0)+1; }
-  });
-  const topAuthors = Object.entries(authorCount).sort((a,b)=>b[1]-a[1]).slice(0,5);
-
   // أحدث الأشجار في البستان
   const gardenPreview = DB.books.map(b=>({b, g:bookGrowth(b)})).filter(x=>x.g.stage!=='seed')
     .sort((a,b)=> (a.g.stage==='sapling'?-1:0)-(b.g.stage==='sapling'?-1:0) || (b.b.createdAt||0)-(a.b.createdAt||0)).slice(0,8);
@@ -1989,17 +2069,10 @@ function viewDashboard(){
   // أكثر الاقتباسات المحفوظة (الأحدث)
   const recentQuotes = [...DB.quotes].sort((a,b)=> (b.createdAt||0)-(a.createdAt||0)).slice(0,3);
 
-  // عدد الكتب لكل سنة
-  const yearCount = {};
-  finished.forEach(r=>{ const y = (r.endDate||'').slice(0,4); if(y) yearCount[y]=(yearCount[y]||0)+1; });
-  const years = Object.entries(yearCount).sort((a,b)=>a[0].localeCompare(b[0]));
-
-  // معدل القراءة الشهري (السنة الحالية)
   const curYear = String(new Date().getFullYear());
-  const monthCount = Array(12).fill(0);
-  finished.filter(r=>(r.endDate||'').slice(0,4)===curYear).forEach(r=>{ const m = Number((r.endDate||'').slice(5,7))-1; if(m>=0) monthCount[m]++; });
-
   // هدف القراءة السنوي (في ديسمبر: حصاد السنة + هدف السنة القادمة)
+  // المجموع الكلي يظهر فقط إذا اختلف عن أرقام السنة في لوحة البيانات
+  const allTime = totalRead > statsFor(curYear).n;
   const gYear = goalYear();
   const yearlyGoal = DB.settings.readingGoals[gYear] || 0;
   const finishedThisYear = finished.filter(r=>(r.endDate||'').slice(0,4)===gYear).length;
@@ -2018,9 +2091,9 @@ function viewDashboard(){
   <div class="card goals-card" style="margin-bottom:18px" id="goal-card">${goalsCardHtml()}</div>
 
   <div class="grid cols-4" style="margin-bottom:18px">
-    <div class="card stat-card"><div class="stat-num">${totalRead}</div><div class="stat-label">كتاب مقروء</div></div>
+    ${allTime? `<div class="card stat-card"><div class="stat-num">${fmtN(totalRead)}</div><div class="stat-label">كتاب مقروء في كل السنوات</div></div>`:''}
     <div class="card stat-card"><div class="stat-num">${totalOwned}</div><div class="stat-label">كتاب في المكتبة</div></div>
-    <div class="card stat-card"><div class="stat-num">${totalPages.toLocaleString('ar')}</div><div class="stat-label">صفحة مقروءة</div></div>
+    ${allTime? `<div class="card stat-card"><div class="stat-num">${fmtN(totalPages)}</div><div class="stat-label">صفحة في كل السنوات</div></div>`:`<div class="card stat-card"><div class="stat-num">${fmtN(DB.quotes.length)}</div><div class="stat-label">اقتباس محفوظ</div></div>`}
     <div class="card stat-card"><div class="stat-num">${DB.books.filter(b=>b.status==='أقرأ الآن').length}</div><div class="stat-label">تقرئينه الآن</div></div>
   </div>
 
@@ -2054,10 +2127,8 @@ let goalEditing = false;
 // السنة التي نخطط لها: في ديسمبر السنة شبه منتهية، فالهدف للسنة القادمة
 function goalYear(){ const d = new Date(); return String(d.getFullYear() + (d.getMonth()===11 ? 1 : 0)); }
 function yearHarvestHtml(year){
-  const s = statsFor(year);
   return `<div class="card year-harvest" onclick="reviewYear=${year}; navigate('review')">
     <div class="yh-text"><div class="eyebrow">حصاد ${year}</div><h3 style="margin:2px 0 0">سنتكِ في القراءة جاهزة</h3></div>
-    <div class="yh-nums"><div><b>${fmtN(s.n)}</b><span>كتاب</span></div><div><b>${fmtN(s.pages)}</b><span>صفحة</span></div><div><b>${fmtN(s.distinctAuthors)}</b><span>مؤلف</span></div><div><b>${s.ratedN?fmt1(s.avgRating):'—'}</b><span>متوسط التقييم</span></div></div>
     <span class="btn sm primary">افتحي الحصاد ›</span>
   </div>`;
 }
@@ -2171,7 +2242,7 @@ function viewLibrary(){
       <option value="author" ${currentLibrarySort==='author'?'selected':''}>ترتيب: المؤلف</option>
       <option value="status" ${currentLibrarySort==='status'?'selected':''}>ترتيب: الحالة</option>
     </select>
-    <select id="f-cat" onchange="filterLibrary()"><option value="">كل التصنيفات</option>${[...new Set(books.map(b=>b.category).filter(Boolean))].map(c=>`<option>${escapeHtml(c)}</option>`).join('')}</select>
+    <select id="f-cat" onchange="filterLibrary()"><option value="">كل التصنيفات</option>${[...new Set(books.map(b=>catCanon(b.category)).filter(Boolean))].map(c=>`<option>${escapeHtml(c)}</option>`).join('')}</select>
     <select id="f-status" onchange="filterLibrary()"><option value="">كل الحالات</option>${STATUS_OPTIONS.map(s=>`<option>${s}</option>`).join('')}</select>
     <select id="f-borrowed" onchange="filterLibrary()"><option value="">الإعارة: الكل</option><option value="yes">معار حاليًا</option><option value="no">غير معار</option></select>
     <input id="f-text" placeholder="بحث بالاسم أو المؤلف..." oninput="filterLibrary()">
@@ -2189,7 +2260,7 @@ function renderLibraryTable(books){
   if(books.length===0){
     return `<div class="empty"><h3>مكتبتك فارغة حتى الآن</h3><p>ابدئي بإضافة أول كتاب تملكينه.</p><button class="btn primary" onclick="openBookForm()">${ICONS.plus} إضافة كتاب</button></div>`;
   }
-  const allCategories = [...new Set(DB.books.filter(x=>x.owned).map(x=>x.category).filter(Boolean))];
+  const allCategories = [...new Set(DB.books.filter(x=>x.owned).map(x=>catCanon(x.category)).filter(Boolean))];
   return `<p class="muted" style="margin-bottom:8px">${books.length} كتاب</p><table class="table lib-table"><thead><tr>
     <th class="td-num">#</th><th>الكتاب</th><th>التقييم</th><th>المؤلف</th><th>المكان</th><th>التصنيف</th><th>الحالة</th><th>معار</th>
   </tr></thead><tbody>
@@ -2201,7 +2272,7 @@ function renderLibraryTable(books){
     <td onclick="event.stopPropagation()">
       <select class="quick-select" style="${categoryQuickStyle()}" onchange="quickSetCategory('${b.id}', this.value)">
         <option value="" ${!b.category?'selected':''}>بدون تصنيف</option>
-        ${allCategories.map(c=>`<option value="${escapeHtml(c)}" ${b.category===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}
+        ${allCategories.map(c=>`<option value="${escapeHtml(c)}" ${catCanon(b.category)===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}
         <option value="__new__">+ تصنيف جديد</option>
       </select>
     </td>
@@ -2277,11 +2348,11 @@ function filterLibrary(){
   const borrowed = document.getElementById('f-borrowed').value;
   const text = document.getElementById('f-text').value.trim().toLowerCase();
   let books = DB.books.filter(b=>b.owned);
-  if(cat) books = books.filter(b=>b.category===cat);
+  if(cat) books = books.filter(b=>catCanon(b.category)===cat);
   if(status) books = books.filter(b=>b.status===status);
   if(borrowed==='yes') books = books.filter(b=>b.borrowed);
   if(borrowed==='no') books = books.filter(b=>!b.borrowed);
-  if(text) books = books.filter(b=>(b.title||'').toLowerCase().includes(text) || (b.author||'').toLowerCase().includes(text));
+  if(text) books = books.filter(b=>(b.title||'').toLowerCase().includes(text) || (b.author||'').toLowerCase().includes(text) || authorCanon(b.author).toLowerCase().includes(text));
   books = sortBooksBy(books, currentLibrarySort);
   document.getElementById('library-table').innerHTML = renderLibraryTable(books);
 }
@@ -3096,7 +3167,7 @@ function bookProgressWidget(b){
 
 function relatedBooksCard(b){
   const sameAuthor = b.author ? DB.books.filter(x=>x.id!==b.id && sameAuthorName(x.author, b.author)) : [];
-  const sameCategory = b.category ? DB.books.filter(x=>x.id!==b.id && x.owned && x.category===b.category && !sameAuthor.some(s=>s.id===x.id)).slice(0,8) : [];
+  const sameCategory = b.category ? DB.books.filter(x=>x.id!==b.id && x.owned && catCanon(x.category)===catCanon(b.category) && !sameAuthor.some(s=>s.id===x.id)).slice(0,8) : [];
   if(sameAuthor.length===0 && sameCategory.length===0) return '';
   return `<div class="card" style="margin-top:14px">
     <h3 style="margin-bottom:10px">كتب مرتبطة</h3>
@@ -3596,10 +3667,16 @@ function viewReview(){
     <button class="btn sm" onclick="changeReviewYear(1)">السنة التالية ›</button>
   </div>`;
   if(!s.n) return nav + `<div class="review-hero"><div class="eyebrow" style="color:rgba(255,255,255,.75)">حصاد السنة</div><h1>حصاد ${year}</h1><p>لم تُسجَّل قراءات مكتملة لهذا العام بعد.</p></div>`;
-  const ins = insightsFor(s, prev);
+  const ins = insightsFor(s, 'review');
   const hl = (title, body, sub) => `<div class="card hl-card"><div class="hl-t">${title}</div><div class="hl-b">${body}</div>${sub?`<div class="hl-s">${sub}</div>`:''}</div>`;
-  const chip = x => `<span class="chip-book" ${x.b?`onclick="navigate('book','${x.b.id}')"`:''}>${escapeHtml(x.title)}</span>`;
+  const chip = x => `<span class="chip-book ${x.rating>=5?'five':''}" ${x.b?`onclick="navigate('book','${x.b.id}')"`:''}>${escapeHtml(x.title)}</span>`;
   const row = (label, a, b, f, unit) => `<tr><td>${label}</td><td><b>${f(a)}</b></td><td>${prev? f(b) : '—'}</td><td>${prev && b? `<span class="delta ${a>=b?'up':'down'}">${a>=b?'▲':'▼'} ${Math.abs(Math.round((a-b)/b*100))}%</span>` : ''}</td></tr>`;
+  // الكتاب الواحد يأخذ بطاقة واحدة مهما جمع من ألقاب
+  const bookHls = [];
+  [['أول كتاب في السنة', s.first, x=>arDate(x.end)], ['آخر كتاب', s.last, x=>arDate(x.end)], ['أطول كتاب', s.longest, x=>fmtN(x.pages)+' صفحة'], ['أقصر كتاب', s.shortest, x=>fmtN(x.pages)+' صفحة'],
+   ['أسرع قراءة', s.fastest, x=>fmtN(x.pace)+' صفحة/يوم'], ['أطول رفقة', s.slowest, x=>fmtN(x.days)+' يومًا']].forEach(([t,x,f])=>{
+    if(!x) return; const h = bookHls.find(o=>o.x.id===x.id); if(h){ h.t.push(t); h.s.push(f(x)); } else bookHls.push({x, t:[t], s:[f(x)]}); });
+  const inYear = new Set(finishedBooks.map(x=>x.b.id)), dups = findDuplicatePairs().filter(p=>inYear.has(p.a.id) && inYear.has(p.b.id));
   return nav + `
   <div class="review-hero">
     <div class="eyebrow" style="color:rgba(255,255,255,.75)">حصاد السنة</div>
@@ -3613,36 +3690,31 @@ function viewReview(){
       <div><b>${s.ratedN?fmt1(s.avgRating):'—'}</b><span>متوسط التقييم</span></div>
     </div>
   </div>
+  ${dups.length? `<div class="card" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px">${fmtN(dups.length)} من كتب هذه السنة قد تكون مكررة: ${dups.slice(0,3).map(p=>'«'+escapeHtml(p.a.title)+'»').join('، ')}</span><button class="btn sm primary" onclick="dupReviewOpen=true; navigate('library')">راجعيها</button></div>`:''}
   ${ins.length? `<div class="card insights"><h3>سنتكِ في سطور</h3><ul>${ins.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}
   <div class="hl-grid">
-    ${hl('أول كتاب في السنة', s.first? bookLink(s.first):'—', s.first? arDate(s.first.end):'')}
-    ${hl('آخر كتاب', s.last? bookLink(s.last):'—', s.last? arDate(s.last.end):'')}
-    ${hl('أطول كتاب', s.longest? bookLink(s.longest):'—', s.longest? fmtN(s.longest.pages)+' صفحة':'')}
-    ${hl('أقصر كتاب', s.shortest? bookLink(s.shortest):'—', s.shortest? fmtN(s.shortest.pages)+' صفحة':'')}
-    ${hl('أسرع قراءة', s.fastest? bookLink(s.fastest):'—', s.fastest? `${fmtN(s.fastest.pace)} صفحة/يوم`:'')}
-    ${hl('أطول رفقة', s.slowest? bookLink(s.slowest):'—', s.slowest? fmtN(s.slowest.days)+' يومًا':'')}
+    ${bookHls.map(h=>hl(h.t.join(' · '), bookLink(h.x), h.s.filter(Boolean).join(' · '))).join('')}
     ${hl('أغزر شهر', s.bestMonth? AR_MONTHS[s.bestMonth.i]:'—', s.bestMonth? `${fmtN(s.bestMonth.books)} كتب · ${fmtN(s.bestMonth.pages)} صفحة`:'')}
     ${hl('أكثر مؤلف رافقكِ', s.authors[0]? authorLink(s.authors[0].a):'—', s.authors[0]? fmtN(s.authors[0].n)+' كتب':'')}
     ${hl('التصنيف الأعلى تقييمًا', s.favCat? escapeHtml(s.favCat.cat):'—', s.favCat? `★ ${fmt1(s.favCat.avgRating)} في ${fmtN(s.favCat.n)} كتب`:'')}
     ${hl('أقوى أسبوع', fmtN(s.bestWeek)+' كتب', s.bestWeekStart? 'من '+arDate(s.bestWeekStart):'')}
     ${hl('إيقاعكِ', fmt1(s.pace)+' صفحة/يوم', `الكتاب يأخذ ${fmt1(s.medianDays)} يوم عادةً`)}
-    ${hl('اقتباسات حفظتِها', fmtN(s.quotes), yearQuotes.length? `${fmtN(yearQuotes.length)} من كتب هذه السنة`:'')}
+    ${s.quotes? hl('اقتباسات حفظتِها', fmtN(s.quotes), yearQuotes.length? `${fmtN(yearQuotes.length)} من كتب هذه السنة`:'') : ''}
   </div>
-  ${s.topRated.length? `<div class="card" style="margin-top:14px"><h3>كتب الخمس نجوم (${fmtN(s.topRated.length)})</h3><div class="chips-wrap">${s.topRated.map(chip).join('')}</div></div>`:''}
-  ${s.hasHistory && s.newAuthorList.length? `<div class="card" style="margin-top:14px"><h3>مؤلفون تعرّفتِ عليهم هذه السنة (${fmtN(s.newAuthors)})</h3><div class="chips-wrap">${s.newAuthorList.map(a=>`<span class="chip-book plain">${escapeHtml(a.a)}${a.n>1?` · ${fmtN(a.n)}`:''}</span>`).join('')}</div></div>`:''}
+  ${s.hasHistory && s.newAuthorList.length? `<div class="card" style="margin-top:14px"><h3>مؤلفون تعرّفتِ عليهم هذه السنة (${fmtN(s.newAuthors)})</h3><div class="chips-wrap">${s.newAuthorList.map(a=>`<span class="chip-book plain">${authorLink(a.a)}${a.n>1?` · ${fmtN(a.n)}`:''}</span>`).join('')}</div></div>`:''}
   <div class="grid cols-2 dd-charts" style="margin-top:14px">
     <div class="card"><h3>الكتب شهرًا بشهر</h3>${vbarsHtml(s.months.map((m,i)=>({label:AR_MONTHS_SHORT[i], value:m.books, hl:s.bestMonth&&i===s.bestMonth.i, tip:`${AR_MONTHS[i]}: ${fmtN(m.books)} كتاب · ${fmtN(m.pages)} صفحة`})))}</div>
     <div class="card"><h3>التصنيفات</h3>${hbarsHtml(s.cats.slice(0,8).map(c=>({label:c.cat, value:c.n, sub:c.ratedN?` · ★${fmt1(c.avgRating)}`:''})))}</div>
     <div class="card"><h3>توزيع التقييمات</h3>${vbarsHtml(s.ratingDist.map((v,i)=>({label:'★'.repeat(i+1), value:v})), {h:90})}</div>
     <div class="card"><h3>وسيلة القراءة</h3>${hbarsHtml(s.mediums.map(m=>({label:m.m, value:m.n, sub:` · ${Math.round(m.n/s.n*100)}%`})))}</div>
   </div>
-  <div class="card" style="margin-top:14px"><h3>مقارنة بـ${+year-1}</h3>
+  ${prev? `<div class="card" style="margin-top:14px"><h3>مقارنة بـ${+year-1}</h3>
     <table class="table cmp-table"><thead><tr><th></th><th>${year}</th><th>${+year-1}</th><th>التغيّر</th></tr></thead><tbody>
       ${row('الكتب', s.n, pv.n, fmtN)}${row('الصفحات', s.pages, pv.pages, fmtN)}${row('متوسط التقييم', s.avgRating, pv.avgRating, fmt1)}
       ${row('صفحة يوميًا', s.pace, pv.pace, fmt1)}${row('مؤلفون مختلفون', s.distinctAuthors, pv.distinctAuthors, fmtN)}${row('متوسط طول الكتاب', s.avgPages, pv.avgPages, fmtN)}
     </tbody></table>
-  </div>
-  <div class="card" style="margin-top:14px"><h3>شريط السنة</h3>
+  </div>`:''}
+  <div class="card" style="margin-top:14px"><h3>شريط السنة</h3>${s.topRated.length? `<p class="muted" style="font-size:13px;margin:0 0 6px"><span style="color:var(--gold)">★</span> كتب الخمس نجوم (${fmtN(s.topRated.length)})</p>`:''}
     ${s.months.map((m,i)=> m.books? `<div class="ym-row"><span class="ym-m">${AR_MONTHS[i]}</span><div class="chips-wrap">${m.list.slice().sort((a,b)=>a.end.localeCompare(b.end)).map(chip).join('')}</div></div>` : '').join('')}
   </div>
   ${bestQuote? `<div style="margin-top:14px"><h3 style="margin-bottom:10px">اقتباس من سنتكِ</h3>${quoteCardHtml(bestQuote)}</div>`:''}
@@ -4016,7 +4088,20 @@ const NO_CATEGORY = 'بدون تصنيف';
 let gardenFilter = 'all';
 let gardenSel = null;
 
-function bookCategoryName(b){ return (b.category||'').trim() || NO_CATEGORY; }
+// «رواية» و«روايات»، «علم نفس» و«علم النفس»… تصنيف واحد باسمه الأكثر استعمالًا
+const CAT_ALIASES = {'روايات':'روايه','تطوير ذات اداره':'تطوير ذات','تطوير ذات واداره':'تطوير ذات','تنميه ذات':'تطوير ذات','دين':'ديني','دينيه':'ديني'};
+function catKey(c){ const k = normTitle(c).replace(/ وال/g,' ').replace(/ و /g,' '); return CAT_ALIASES[k] || k; }
+let catIdx = null;
+function catCanon(c){
+  c = String(c||'').trim(); if(!c) return '';
+  if(!catIdx){
+    const cnt = countBy(DB.books.map(b=>(b.category||'').trim()).filter(Boolean), x=>x); catIdx = new Map();
+    [...cnt].sort((a,b)=>b[1]-a[1] || a[0].length-b[0].length).forEach(([n])=>{ const k = catKey(n); if(!catIdx.has(k)) catIdx.set(k,n); });
+    setTimeout(()=>{ catIdx = null; }, 0);
+  }
+  return catIdx.get(catKey(c)) || c;
+}
+function bookCategoryName(b){ return catCanon(b.category) || NO_CATEGORY; }
 // الأحواض التي فيها كتب حاليًا (لا نحجز شجرة لتصنيف لم يعد موجودًا)
 function activeCategories(){ return [...new Set(DB.books.map(bookCategoryName))]; }
 function gardenSpeciesFor(cat){
